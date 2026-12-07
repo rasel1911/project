@@ -1,0 +1,67 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { submitExam } from '@/app/actions/learning'
+
+type AttemptQuestion = {
+  id: string
+  position: number
+  marks: number
+  questionSnapshot: unknown
+  optionsSnapshot: unknown
+}
+type QuestionSnapshot = { text: string; type: 'single_choice' | 'multiple_choice'; difficulty: string }
+type OptionSnapshot = { id: string; text: string; order: number }
+
+function formatTime(seconds: number) {
+  const minutes = Math.floor(seconds / 60)
+  const remainder = seconds % 60
+  return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+}
+
+export function ExamAttemptForm({ attemptId, expiresAt, questions }: { attemptId: string; expiresAt: string; questions: AttemptQuestion[] }) {
+  const formRef = useRef<HTMLFormElement>(null)
+  const submittedRef = useRef(false)
+  const router = useRouter()
+  const deadline = new Date(expiresAt).getTime()
+  const [remaining, setRemaining] = useState(() => Math.max(0, Math.floor((deadline - Date.now()) / 1000)))
+
+  useEffect(() => {
+    const updateTimer = () => {
+      const seconds = Math.max(0, Math.floor((deadline - Date.now()) / 1000))
+      setRemaining(seconds)
+      if (seconds === 0 && !submittedRef.current) {
+        submittedRef.current = true
+        formRef.current?.requestSubmit()
+      }
+    }
+    updateTimer()
+    const intervalId = window.setInterval(updateTimer, 1000)
+    return () => window.clearInterval(intervalId)
+  }, [deadline])
+
+  useEffect(() => {
+    const handlePageShow = () => router.refresh()
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
+  }, [router])
+
+  return <form action={submitExam} className="attempt-form" ref={formRef}>
+    <input name="attemptId" type="hidden" value={attemptId} />
+    <div className="exam-toolbar"><span>Timed attempt · {questions.length} questions</span><span aria-label={`${Math.floor(remaining / 60)} minutes ${remaining % 60} seconds remaining`} className="timer" role="timer">{formatTime(remaining)}</span></div>
+    <div className="panel">
+      {questions.map((question) => {
+        const snapshot = question.questionSnapshot as QuestionSnapshot
+        const options = question.optionsSnapshot as OptionSnapshot[]
+        return <fieldset className="lesson-question" key={question.id}>
+          <legend className="question-legend">Question {question.position} <span>{question.marks} marks · {snapshot.type === 'multiple_choice' ? 'Choose all that apply' : 'Choose one'}</span></legend>
+          <h2>{snapshot.text}</h2>
+          <div className="option-list">{options.map((option) => <label className="option-choice" key={option.id}><input name={`question-${question.id}`} type={snapshot.type === 'multiple_choice' ? 'checkbox' : 'radio'} value={option.id} /><span>{option.text}</span></label>)}</div>
+        </fieldset>
+      })}
+      {!questions.length && <p className="form-error">This exam has no published questions. Contact your teacher.</p>}
+      <div className="submit-exam-row"><p>Answers are checked after you submit. You can’t change them afterward.</p><button className="button" disabled={!questions.length} onClick={() => { submittedRef.current = true }} type="submit">Submit exam</button></div>
+    </div>
+  </form>
+}
