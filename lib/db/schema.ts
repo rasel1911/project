@@ -136,6 +136,7 @@ export const questionOptions = pgTable('question_options', {
 export const questionAnswers = pgTable('question_answers', {
   questionId: uuid('question_id').notNull().references(() => questions.id, { onDelete: 'cascade' }),
   optionId: uuid('option_id').notNull(),
+  answerNote: text('answer_note'),
 }, (t) => [
   primaryKey({ columns: [t.questionId, t.optionId] }),
   // guarantees the correct option belongs to the same question

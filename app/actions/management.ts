@@ -62,6 +62,7 @@ export async function createQuestionAction(_state: ActionState, formData: FormDa
   const user = await requireAdmin()
   const chapterId = String(formData.get('chapterId') ?? '')
   const questionText = String(formData.get('questionText') ?? '').trim()
+  const answerNote = String(formData.get('answerNote') ?? '').trim()
   const questionType = String(formData.get('questionType') ?? '')
   const difficulty = String(formData.get('difficulty') ?? '')
   const marks = Number(formData.get('marks'))
@@ -70,6 +71,8 @@ export async function createQuestionAction(_state: ActionState, formData: FormDa
   const correctIndexes = [1, 2, 3, 4].filter((index) => formData.get(`correct${index}`) === 'on')
   if (!/^[0-9a-f-]{36}$/i.test(chapterId) || questionText.length < 5 || questionText.length > 2_000) return { error: 'Enter a valid question.' }
   if (!['single_choice', 'multiple_choice', 'cq'].includes(questionType) || !['easy', 'medium', 'hard'].includes(difficulty)) return { error: 'Choose a question type and difficulty.' }
+  if (answerNote.length > 2_000) return { error: 'Keep the answer note under 2,000 characters.' }
+  if (questionType === 'cq' && answerNote) return { error: 'Answer notes are only available for multiple-choice questions.' }
   if (questionType === 'cq' && (options.length || correctIndexes.length)) return { error: 'CQ questions must not have MCQ options.' }
   if (questionType !== 'cq' && options.length < 2 || options.length > 4 || correctIndexes.length < 1 || (questionType === 'single_choice' && correctIndexes.length !== 1)) return { error: 'Add two to four options and mark the correct answer.' }
   if (questionType !== 'cq' && correctIndexes.some((index) => !options[index - 1])) return { error: 'The correct answer must have an option.' }
@@ -81,7 +84,7 @@ export async function createQuestionAction(_state: ActionState, formData: FormDa
       if (!question) throw new Error('Could not create the question.')
       const inserted = await tx.insert(questionOptions).values(options.map((optionText, index) => ({ questionId: question.id, optionText, optionOrder: index + 1 }))).returning({ id: questionOptions.id })
       const correctIds = correctIndexes.map((optionIndex) => inserted[optionIndex - 1]?.id).filter((id): id is string => Boolean(id))
-      await tx.insert(questionAnswers).values(correctIds.map((optionId) => ({ questionId: question.id, optionId })))
+      await tx.insert(questionAnswers).values(correctIds.map((optionId) => ({ questionId: question.id, optionId, answerNote: answerNote || null })))
     })
   } catch {
     return { error: 'The question could not be saved. Please review the form and try again.' }

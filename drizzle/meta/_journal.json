@@ -15,6 +15,13 @@
       "when": 1796742498833,
       "tag": "0001_rapid_mole_man",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796744505219,
+      "tag": "0002_perpetual_zodiak",
+      "breakpoints": true
     }
   ]
 }
