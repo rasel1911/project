@@ -8,6 +8,13 @@
       "when": 1796611868945,
       "tag": "0000_fantastic_sway",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796742498833,
+      "tag": "0001_rapid_mole_man",
+      "breakpoints": true
     }
   ]
 }

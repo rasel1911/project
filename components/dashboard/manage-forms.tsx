@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
-import { createAnnouncementAction, createClassSessionAction, createCourseAction, createExamAction, createLessonAction, createQuestionAction, recordAttendanceAction, type ActionState } from '@/app/actions/management'
+import { createAnnouncementAction, createClassSessionAction, createCourseAction, createExamAction, createLessonAction, createQuestionAction, deleteQuestionAction, recordAttendanceAction, updateQuestionAction, type ActionState } from '@/app/actions/management'
 
 const initialState: ActionState = {}
 function Feedback({ state }: { state: ActionState }) {
@@ -39,8 +39,8 @@ export function QuestionForm({ chapters }: { chapters: { id: string; label: stri
   return <form action={action} className="form-shell">
     <div className="field"><label htmlFor="question-chapter">Chapter</label><select defaultValue="" id="question-chapter" name="chapterId" required><option disabled value="">Select a chapter</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}</select></div>
     <div className="field"><label htmlFor="question-text">Question</label><textarea id="question-text" maxLength={2000} minLength={5} name="questionText" placeholder="Write a clear, exam-style question" required /></div>
-    <div className="field"><label htmlFor="question-type">Answer type</label><select defaultValue="single_choice" id="question-type" name="questionType"><option value="single_choice">Choose one answer</option><option value="multiple_choice">Choose all that apply</option></select></div>
-    {[1, 2, 3, 4].map((index) => <div className="field option-entry" key={index}><label htmlFor={`option${index}`}>Option {index}{index < 3 ? ' *' : ' (optional)'}</label><div className="option-input-row"><input id={`option${index}`} maxLength={500} minLength={1} name={`option${index}`} placeholder={`Answer option ${index}`} required={index < 3} /><label className="correct-check"><input name={`correct${index}`} type="checkbox" /> Correct</label></div></div>)}
+    <div className="field"><label htmlFor="question-type">Answer type</label><select defaultValue="single_choice" id="question-type" name="questionType"><option value="single_choice">Choose one answer</option><option value="multiple_choice">Choose all that apply</option><option value="cq">Creative question (written answer)</option></select></div>
+    {[1, 2, 3, 4].map((index) => <div className="field option-entry" key={index}><label htmlFor={`option${index}`}>Option {index}{index < 3 ? ' *' : ' (optional)'}</label><div className="option-input-row"><input id={`option${index}`} maxLength={500} minLength={1} name={`option${index}`} placeholder={`Answer option ${index}`} /><label className="correct-check"><input name={`correct${index}`} type="checkbox" /> Correct</label></div></div>)}
     <div className="split-fields"><div className="field"><label htmlFor="marks">Marks</label><input defaultValue="1" id="marks" max="100" min="0.1" name="marks" required step="0.1" type="number" /></div><div className="field"><label htmlFor="negativeMarks">Penalty</label><input defaultValue="0" id="negativeMarks" max="100" min="0" name="negativeMarks" required step="0.1" type="number" /></div></div>
     <div className="field"><label htmlFor="difficulty">Difficulty</label><select defaultValue="medium" id="difficulty" name="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div>
     <Feedback state={state} /><button className="button" disabled={pending || !chapters.length} type="submit">{pending ? 'Saving…' : 'Add question'}</button>
@@ -90,4 +90,10 @@ export function AnnouncementForm() {
     <div className="field"><label htmlFor="announcement-body">Message</label><textarea id="announcement-body" maxLength={2000} minLength={3} name="body" placeholder="Share an update with all students" required /></div>
     <Feedback state={state} /><button className="button" disabled={pending} type="submit">{pending ? 'Publishing…' : 'Publish announcement'}</button>
   </form>
+}
+
+
+export function QuestionEditForm({ question }: { question: { id: string; questionText: string; difficulty: string; marks: number; negativeMarks: number; status: string } }) {
+  const [state, action, pending] = useActionState(updateQuestionAction, initialState)
+  return <details><summary>Edit question</summary><form action={action} className="form-shell"><input name="questionId" type="hidden" value={question.id} /><div className="field"><label>Question</label><textarea defaultValue={question.questionText} name="questionText" required /></div><div className="split-fields"><div className="field"><label>Difficulty</label><select defaultValue={question.difficulty} name="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div><div className="field"><label>Status</label><select defaultValue={question.status} name="status"><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select></div></div><Feedback state={state} /><button className="button button-small" disabled={pending} type="submit">Save</button><button className="button button-small secondary" formAction={deleteQuestionAction} name="questionId" value={question.id} type="submit">Delete</button></form></details>
 }

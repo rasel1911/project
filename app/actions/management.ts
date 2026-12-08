@@ -69,9 +69,10 @@ export async function createQuestionAction(_state: ActionState, formData: FormDa
   const options = [1, 2, 3, 4].map((index) => String(formData.get(`option${index}`) ?? '').trim()).filter(Boolean)
   const correctIndexes = [1, 2, 3, 4].filter((index) => formData.get(`correct${index}`) === 'on')
   if (!/^[0-9a-f-]{36}$/i.test(chapterId) || questionText.length < 5 || questionText.length > 2_000) return { error: 'Enter a valid question.' }
-  if (!['single_choice', 'multiple_choice'].includes(questionType) || !['easy', 'medium', 'hard'].includes(difficulty)) return { error: 'Choose a question type and difficulty.' }
-  if (options.length < 2 || options.length > 4 || correctIndexes.length < 1 || (questionType === 'single_choice' && correctIndexes.length !== 1)) return { error: 'Add two to four options and mark the correct answer.' }
-  if (correctIndexes.some((index) => !options[index - 1])) return { error: 'The correct answer must have an option.' }
+  if (!['single_choice', 'multiple_choice', 'cq'].includes(questionType) || !['easy', 'medium', 'hard'].includes(difficulty)) return { error: 'Choose a question type and difficulty.' }
+  if (questionType === 'cq' && (options.length || correctIndexes.length)) return { error: 'CQ questions must not have MCQ options.' }
+  if (questionType !== 'cq' && options.length < 2 || options.length > 4 || correctIndexes.length < 1 || (questionType === 'single_choice' && correctIndexes.length !== 1)) return { error: 'Add two to four options and mark the correct answer.' }
+  if (questionType !== 'cq' && correctIndexes.some((index) => !options[index - 1])) return { error: 'The correct answer must have an option.' }
   if (!Number.isFinite(marks) || marks <= 0 || marks > 100 || !Number.isFinite(negativeMarks) || negativeMarks < 0 || negativeMarks > marks) return { error: 'Check the marks and negative marks.' }
 
   try {
@@ -87,6 +88,25 @@ export async function createQuestionAction(_state: ActionState, formData: FormDa
   }
   revalidatePath('/manage')
   return { message: 'Question added to the bank.' }
+}
+
+export async function updateQuestionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin()
+  const id = String(formData.get('questionId') ?? '')
+  const questionText = String(formData.get('questionText') ?? '').trim()
+  const difficulty = String(formData.get('difficulty') ?? '')
+  const status = String(formData.get('status') ?? '')
+  if (!/^[0-9a-f-]{36}$/i.test(id) || questionText.length < 5 || !['easy', 'medium', 'hard'].includes(difficulty) || !['draft', 'published', 'archived'].includes(status)) return { error: 'Check the question details.' }
+  await db.update(questions).set({ questionText, difficulty, status, updatedAt: new Date() }).where(eq(questions.id, id))
+  revalidatePath('/manage'); revalidatePath('/exams'); return { message: 'Question updated.' }
+}
+
+export async function deleteQuestionAction(formData: FormData) {
+  await requireAdmin()
+  const id = String(formData.get('questionId') ?? '')
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return
+  await db.update(questions).set({ status: 'archived', updatedAt: new Date() }).where(eq(questions.id, id))
+  revalidatePath('/manage')
 }
 
 export async function createExamAction(_state: ActionState, formData: FormData): Promise<ActionState> {

@@ -18,6 +18,7 @@ export {
   questionOptions,
   questions,
   studentAnswerSelections,
+  studentAnswerTexts,
   studentProfiles,
   subjects,
   teacherProfiles,

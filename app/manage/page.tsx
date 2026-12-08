@@ -2,10 +2,10 @@ import { redirect } from 'next/navigation'
 import { and, desc, eq } from 'drizzle-orm'
 import { BookOpenCheck, CircleAlert, GraduationCap, Megaphone, PlusCircle } from 'lucide-react'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
-import { AnnouncementForm, AttendanceForm, ClassSessionForm, CourseForm, ExamForm, LessonForm, QuestionForm } from '@/components/dashboard/manage-forms'
+import { AnnouncementForm, AttendanceForm, ClassSessionForm, CourseForm, ExamForm, LessonForm, QuestionEditForm, QuestionForm } from '@/components/dashboard/manage-forms'
 import { getSignedInUser } from '@/lib/auth/session'
 import { db } from '@/lib/db'
-import { authUsers, batches, chapters, classSessions, courses, exams, questions, studentProfiles, subjects } from '@/lib/db/schema'
+import { authUsers, batches, chapters, classSessions, courses, examAttempts, exams, questions, studentProfiles, subjects } from '@/lib/db/schema'
 import { getStudentProfile } from '@/lib/data'
 
 export const dynamic = 'force-dynamic'
@@ -22,14 +22,16 @@ export default async function ManagePage() {
     db.select({ id: subjects.id, name: subjects.name, academicGroup: subjects.academicGroup }).from(subjects).orderBy(subjects.name),
     db.select({ id: batches.id, name: batches.name, courseTitle: courses.title }).from(batches).innerJoin(courses, eq(batches.courseId, courses.id)).where(eq(batches.status, 'active')).orderBy(courses.title),
     db.select({ id: chapters.id, name: chapters.name, subject: subjects.name }).from(chapters).innerJoin(subjects, eq(chapters.subjectId, subjects.id)).orderBy(subjects.name),
-    db.select({ id: questions.id, questionText: questions.questionText, marks: questions.marks, subject: subjects.name }).from(questions).innerJoin(chapters, eq(questions.chapterId, chapters.id)).innerJoin(subjects, eq(chapters.subjectId, subjects.id)).where(eq(questions.status, 'published')).orderBy(desc(questions.createdAt)).limit(100),
+    db.select({ id: questions.id, questionText: questions.questionText, marks: questions.marks, negativeMarks: questions.negativeMarks, difficulty: questions.difficulty, status: questions.status, subject: subjects.name }).from(questions).innerJoin(chapters, eq(questions.chapterId, chapters.id)).innerJoin(subjects, eq(chapters.subjectId, subjects.id)).where(eq(questions.status, 'published')).orderBy(desc(questions.createdAt)).limit(100),
     db.select({ id: exams.id, title: exams.title, status: exams.status, duration: exams.durationMinutes }).from(exams).orderBy(desc(exams.createdAt)).limit(20),
     db.select({ id: classSessions.id, title: classSessions.title, startsAt: classSessions.startsAt, batchName: batches.name, courseTitle: courses.title }).from(classSessions).innerJoin(batches, eq(classSessions.batchId, batches.id)).innerJoin(courses, eq(batches.courseId, courses.id)).orderBy(desc(classSessions.startsAt)).limit(100),
     db.select({ id: studentProfiles.userId, name: authUsers.name, email: authUsers.email }).from(studentProfiles).innerJoin(authUsers, eq(studentProfiles.userId, authUsers.id)).where(eq(studentProfiles.status, 'active')).orderBy(authUsers.name).limit(250),
   ])
+  const performanceRows = await db.select({ id: examAttempts.id, student: authUsers.name, exam: exams.title, score: examAttempts.totalMarks, submittedAt: examAttempts.submittedAt }).from(examAttempts).innerJoin(authUsers, eq(examAttempts.studentId, authUsers.id)).innerJoin(exams, eq(examAttempts.examId, exams.id)).where(eq(examAttempts.status, 'submitted')).orderBy(desc(examAttempts.submittedAt)).limit(20)
   return <DashboardShell user={user} studentCode={profile.studentCode}>
     <main className="content">
       <div className="page-heading"><div><div className="eyebrow">Platform operations</div><h1 className="page-title">Teaching workspace</h1><p className="page-subtitle">Publish courses, build exams, take attendance, and share announcements.</p></div><span className="pill">Administrator</span></div>
+      <section className="panel manage-table"><div className="panel-heading"><div><h2 className="panel-title">Student performance</h2><p className="panel-caption">Recent submitted exam attempts.</p></div><span className="pill">{performanceRows.length} submissions</span></div>{performanceRows.length ? <div className="table-wrap"><table className="table"><thead><tr><th>Student</th><th>Exam</th><th>Score</th><th>Submitted</th></tr></thead><tbody>{performanceRows.map((row) => <tr key={row.id}><td>{row.student}</td><td>{row.exam}</td><td>{row.score ?? 'Pending'}</td><td>{row.submittedAt ? new Date(row.submittedAt).toLocaleDateString() : '-'}</td></tr>)}</tbody></table></div> : <div className="empty-state"><span>No submitted exams yet.</span></div>}</section>
       <div className="manage-grid">
         <section className="panel manage-card"><div className="panel-heading"><div><h2 className="panel-title">Create a course</h2><p className="panel-caption">Creates a subject, first chapter, course, and class.</p></div><GraduationCap aria-hidden="true" color="var(--primary)" size={19} /></div><CourseForm /></section>
         <section className="panel manage-card"><div className="panel-heading"><div><h2 className="panel-title">Publish a lesson</h2><p className="panel-caption">Add lesson notes to a published course.</p></div><BookOpenCheck aria-hidden="true" color="var(--primary)" size={19} /></div><LessonForm courses={courseRows.map((course) => ({ id: course.id, title: course.title }))} /></section>
@@ -41,6 +43,7 @@ export default async function ManagePage() {
       </div>
       <section className="panel manage-table"><div className="panel-heading"><div><h2 className="panel-title">Published courses</h2><p className="panel-caption">The latest courses available in the student catalog.</p></div><span className="pill">{courseRows.length} courses</span></div>
         {courseRows.length ? <div className="table-wrap"><table className="table"><thead><tr><th>Course</th><th>Subject</th><th>Status</th></tr></thead><tbody>{courseRows.map((course) => <tr key={course.id}><td>{course.title}</td><td>{course.subject}</td><td><span className="pill">{course.status}</span></td></tr>)}</tbody></table></div> : <div className="empty-state"><span>Your course catalog is empty. Create a course to get started.</span></div>}
+        <section className="panel manage-table"><div className="panel-heading"><div><h2 className="panel-title">Question bank controls</h2><p className="panel-caption">Edit or remove published questions.</p></div></div>{questionRows.map((question) => <div className="course-row" key={question.id}><span className="course-info"><span className="course-name">{question.questionText}</span><span className="course-meta">{question.subject} · {question.marks} marks</span></span><QuestionEditForm question={question} /></div>)}</section>
         <p className="manage-counts">{subjectRows.length} subjects · {batchRows.length} active classes · {questionRows.length} published questions · {examRows.length} exams</p>
       </section>
     </main>

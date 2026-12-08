@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { db } from '@/lib/db'
-import { attemptQuestions, batches, courses, enrollments, examAttempts, examBatches, examQuestions, exams, lessonProgress, lessons, questionAnswers, questionOptions, questions, studentAnswerSelections, subjects } from '@/lib/db/schema'
+import { attemptQuestions, batches, courses, enrollments, examAttempts, examBatches, examQuestions, exams, lessonProgress, lessons, questionAnswers, questionOptions, questions, studentAnswerSelections, studentAnswerTexts, subjects } from '@/lib/db/schema'
 import { getStudentProfile } from '@/lib/data'
 
 export async function enrollInCourse(formData: FormData) {
@@ -126,7 +126,7 @@ export async function startExam(formData: FormData) {
 }
 
 type OptionSnapshot = { id: string; text: string; order: number }
-type QuestionSnapshot = { text: string; type: 'single_choice' | 'multiple_choice'; difficulty: string; explanation: string | null }
+type QuestionSnapshot = { text: string; type: 'single_choice' | 'multiple_choice' | 'cq'; difficulty: string; explanation: string | null }
 
 export async function submitExam(formData: FormData) {
   const user = await requireSignedInUser()
@@ -151,9 +151,17 @@ export async function submitExam(formData: FormData) {
     let incorrect = 0
     let unanswered = 0
     const savedSelections: { attemptQuestionId: string; optionId: string }[] = []
+    const savedTexts: { attemptQuestionId: string; answerText: string }[] = []
 
     for (const item of items) {
       const options = item.optionsSnapshot as OptionSnapshot[]
+      const snapshot = item.questionSnapshot as QuestionSnapshot
+      if (snapshot.type === 'cq') {
+        const answerText = String(formData.get("question-" + item.id) ?? '').trim().slice(0, 10000)
+        if (answerText) savedTexts.push({ attemptQuestionId: item.id, answerText })
+        else unanswered += 1
+        continue
+      }
       const allowedIds = new Set(options.map((option) => option.id))
       const selected = [...new Set(formData.getAll(`question-${item.id}`).map(String))].filter((id) => allowedIds.has(id))
       const answerIds = new Set(item.correctOptionIds)
@@ -172,6 +180,7 @@ export async function submitExam(formData: FormData) {
     }
 
     if (savedSelections.length) await tx.insert(studentAnswerSelections).values(savedSelections).onConflictDoNothing()
+    for (const answer of savedTexts) await tx.insert(studentAnswerTexts).values(answer).onConflictDoUpdate({ target: studentAnswerTexts.attemptQuestionId, set: { answerText: answer.answerText, savedAt: new Date() } })
     await tx.update(examAttempts).set({
       status: 'submitted',
       submittedAt: new Date(),

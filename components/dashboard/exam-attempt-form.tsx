@@ -11,7 +11,7 @@ type AttemptQuestion = {
   questionSnapshot: unknown
   optionsSnapshot: unknown
 }
-type QuestionSnapshot = { text: string; type: 'single_choice' | 'multiple_choice'; difficulty: string }
+type QuestionSnapshot = { text: string; type: 'single_choice' | 'multiple_choice' | 'cq'; difficulty: string }
 type OptionSnapshot = { id: string; text: string; order: number }
 
 function formatTime(seconds: number) {
@@ -57,7 +57,7 @@ export function ExamAttemptForm({ attemptId, expiresAt, questions }: { attemptId
         return <fieldset className="lesson-question" key={question.id}>
           <legend className="question-legend">Question {question.position} <span>{question.marks} marks · {snapshot.type === 'multiple_choice' ? 'Choose all that apply' : 'Choose one'}</span></legend>
           <h2>{snapshot.text}</h2>
-          <div className="option-list">{options.map((option) => <label className="option-choice" key={option.id}><input name={`question-${question.id}`} type={snapshot.type === 'multiple_choice' ? 'checkbox' : 'radio'} value={option.id} /><span>{option.text}</span></label>)}</div>
+          {snapshot.type === "cq" ? <textarea className="cq-answer" name={"question-" + question.id} maxLength={10000} placeholder="Write your answer here..." rows={8} /> : <div className="option-list">{options.map((option) => <label className="option-choice" key={option.id}><input name={"question-" + question.id} type={snapshot.type === "multiple_choice" ? "checkbox" : "radio"} value={option.id} /><span>{option.text}</span></label>)}</div>}
         </fieldset>
       })}
       {!questions.length && <p className="form-error">This exam has no published questions. Contact your teacher.</p>}
