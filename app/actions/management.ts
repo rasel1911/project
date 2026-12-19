@@ -93,6 +93,96 @@ export async function createQuestionAction(_state: ActionState, formData: FormDa
   return { message: 'Question added to the bank.' }
 }
 
+export async function importQuestionsJsonAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireAdmin()
+  const chapterId = String(formData.get('chapterId') ?? '')
+  const file = formData.get('file')
+  if (!/^[0-9a-f-]{36}$/i.test(chapterId)) return { error: 'Choose a chapter for these questions.' }
+  if (!(file instanceof File) || !file.size) return { error: 'Choose a JSON file to upload.' }
+  if (file.size > 1_000_000) return { error: 'Keep the JSON file under 1 MB.' }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(await file.text())
+  } catch {
+    return { error: 'The uploaded file is not valid JSON.' }
+  }
+  const entries = Array.isArray(parsed) ? parsed : [parsed]
+  if (!entries.length || entries.length > 500) return { error: 'Upload between 1 and 500 questions at a time.' }
+
+  const importedQuestions: { id: string; questionText: string; options: string[]; correctIndex: number; answerNote: string | null }[] = []
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return { error: 'Each JSON entry must be a question object.' }
+    const item = entry as Record<string, unknown>
+    const questionText = typeof item.question === 'string' ? item.question.trim() : ''
+    const optionObject = item.options
+    const answer = typeof item.answer === 'string' ? item.answer : ''
+    const answerNote = item.answer_note === undefined ? null : item.answer_note
+    if (questionText.length < 5 || questionText.length > 2_000 || !optionObject || typeof optionObject !== 'object' || Array.isArray(optionObject)) {
+      return { error: 'Each question needs text (5–2,000 characters) and an options object.' }
+    }
+    if (answerNote !== null && (typeof answerNote !== 'string' || answerNote.length > 2_000)) {
+      return { error: 'Answer notes must be text under 2,000 characters.' }
+    }
+    const optionRecord = optionObject as Record<string, unknown>
+    const optionKeys = Object.keys(optionRecord)
+    if (optionKeys.length < 2 || optionKeys.length > 4 || optionKeys.some((key) => !['A', 'B', 'C', 'D'].includes(key))) {
+      return { error: 'Each question needs two to four options labeled A, B, C, or D.' }
+    }
+    const orderedKeys = ['A', 'B', 'C', 'D'].filter((key) => Object.prototype.hasOwnProperty.call(optionRecord, key))
+    const options = orderedKeys.map((key) => optionRecord[key])
+    if (!options.every((option): option is string => typeof option === 'string' && Boolean(option.trim()) && option.length <= 500)) {
+      return { error: 'Each option must be non-empty text under 500 characters.' }
+    }
+    const correctIndex = orderedKeys.indexOf(answer)
+    if (correctIndex < 0) return { error: 'Each answer must match one of its option labels (A, B, C, or D).' }
+    importedQuestions.push({
+      id: randomUUID(),
+      questionText,
+      options: options.map((option) => option.trim()),
+      correctIndex,
+      answerNote: typeof answerNote === 'string' && answerNote.trim() ? answerNote.trim() : null,
+    })
+  }
+
+  const [chapter] = await db.select({ id: chapters.id }).from(chapters).where(eq(chapters.id, chapterId)).limit(1)
+  if (!chapter) return { error: 'That chapter could not be found.' }
+
+  try {
+    await db.transaction(async (tx) => {
+      await tx.insert(questions).values(importedQuestions.map((item) => ({
+        id: item.id,
+        chapterId,
+        createdBy: user.id,
+        questionText: item.questionText,
+        questionType: 'single_choice',
+        difficulty: 'medium',
+        marks: 1,
+        negativeMarks: 0,
+        status: 'published',
+      })))
+      const insertedOptions = await tx.insert(questionOptions).values(importedQuestions.flatMap((item) =>
+        item.options.map((optionText, index) => ({
+          questionId: item.id,
+          optionText,
+          optionOrder: index + 1,
+        })),
+      )).returning({ id: questionOptions.id, questionId: questionOptions.questionId, order: questionOptions.optionOrder })
+      const optionsByQuestionAndOrder = new Map(insertedOptions.map((option) => [`${option.questionId}:${option.order}`, option.id]))
+      const answers = importedQuestions.map((item) => {
+        const optionId = optionsByQuestionAndOrder.get(`${item.id}:${item.correctIndex + 1}`)
+        if (!optionId) throw new Error('Could not save an imported answer.')
+        return { questionId: item.id, optionId, answerNote: item.answerNote }
+      })
+      await tx.insert(questionAnswers).values(answers)
+    })
+  } catch {
+    return { error: 'The questions could not be imported. Please try again.' }
+  }
+  revalidatePath('/manage')
+  return { message: `${importedQuestions.length} question${importedQuestions.length === 1 ? '' : 's'} imported successfully.` }
+}
+
 export async function updateQuestionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   await requireAdmin()
   const id = String(formData.get('questionId') ?? '')

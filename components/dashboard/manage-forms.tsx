@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
-import { createAnnouncementAction, createClassSessionAction, createCourseAction, createExamAction, createLessonAction, createQuestionAction, deleteQuestionAction, recordAttendanceAction, updateQuestionAction, type ActionState } from '@/app/actions/management'
+import { createAnnouncementAction, createClassSessionAction, createCourseAction, createExamAction, createLessonAction, createQuestionAction, deleteQuestionAction, importQuestionsJsonAction, recordAttendanceAction, updateQuestionAction, type ActionState } from '@/app/actions/management'
 
 const initialState: ActionState = {}
 function Feedback({ state }: { state: ActionState }) {
@@ -45,6 +45,15 @@ export function QuestionForm({ chapters }: { chapters: { id: string; label: stri
     <div className="split-fields"><div className="field"><label htmlFor="marks">Marks</label><input defaultValue="1" id="marks" max="100" min="0.1" name="marks" required step="0.1" type="number" /></div><div className="field"><label htmlFor="negativeMarks">Penalty</label><input defaultValue="0" id="negativeMarks" max="100" min="0" name="negativeMarks" required step="0.1" type="number" /></div></div>
     <div className="field"><label htmlFor="difficulty">Difficulty</label><select defaultValue="medium" id="difficulty" name="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div>
     <Feedback state={state} /><button className="button" disabled={pending || !chapters.length} type="submit">{pending ? 'Saving…' : 'Add question'}</button>
+  </form>
+}
+
+export function QuestionJsonImportForm({ chapters }: { chapters: { id: string; label: string }[] }) {
+  const [state, action, pending] = useActionState(importQuestionsJsonAction, initialState)
+  return <form action={action} className="form-shell">
+    <div className="field"><label htmlFor="question-json-chapter">Chapter for imported questions</label><select defaultValue="" id="question-json-chapter" name="chapterId" required><option disabled value="">Select a chapter</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}</select></div>
+    <div className="field"><label htmlFor="question-json-file">Question JSON file</label><input accept=".json,application/json" id="question-json-file" name="file" required type="file" /><span className="field-hint">Upload a single question object or an array of question objects. Imported questions are worth 1 mark and set to medium difficulty.</span></div>
+    <Feedback state={state} /><button className="button" disabled={pending || !chapters.length} type="submit">{pending ? 'Importing…' : 'Import questions'}</button>
   </form>
 }
 
@@ -96,5 +105,5 @@ export function AnnouncementForm() {
 
 export function QuestionEditForm({ question }: { question: { id: string; questionText: string; difficulty: string; marks: number; negativeMarks: number; status: string } }) {
   const [state, action, pending] = useActionState(updateQuestionAction, initialState)
-  return <details><summary>Edit question</summary><form action={action} className="form-shell"><input name="questionId" type="hidden" value={question.id} /><div className="field"><label>Question</label><textarea defaultValue={question.questionText} name="questionText" required /></div><div className="split-fields"><div className="field"><label>Difficulty</label><select defaultValue={question.difficulty} name="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div><div className="field"><label>Status</label><select defaultValue={question.status} name="status"><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select></div></div><Feedback state={state} /><button className="button button-small" disabled={pending} type="submit">Save</button><button className="button button-small secondary" formAction={deleteQuestionAction} name="questionId" value={question.id} type="submit">Delete</button></form></details>
+  return <details><summary>Edit question</summary><form action={action} className="form-shell"><input name="questionId" type="hidden" value={question.id} /><div className="field"><label>Question</label><textarea defaultValue={question.questionText} name="questionText" required /></div><div className="split-fields"><div className="field"><label>Difficulty</label><select defaultValue={question.difficulty} name="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div><div className="field"><label>Status</label><select defaultValue={question.status} name="status"><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select></div></div><Feedback state={state} /><button className="button button-small" disabled={pending} type="submit">Save</button><button className="button button-small secondary" formAction={deleteQuestionAction} type="submit">Delete</button></form></details>
 }
