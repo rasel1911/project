@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { ExamAttemptForm } from '@/components/dashboard/exam-attempt-form'
-import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getStudentProfile } from '@/lib/data'
 import { getOwnedAttemptForStudent } from '@/lib/student-queries'
@@ -17,7 +17,7 @@ export default async function TakeExamPage({ params }: { params: Promise<{ attem
   if (!profile) redirect('/onboarding')
   if (!attempt) notFound()
   if (attempt.status !== 'in_progress') redirect(`/exams/results/${attempt.id}`)
-  return <DashboardShell user={user} studentCode={profile.studentCode}>
+  return <DashboardLayout user={user} studentCode={profile.studentCode}>
     <main className="content exam-content">
       <Link className="back-link" href="/exams"><ArrowLeft aria-hidden="true" size={15} /> Exit exam</Link>
       <div className="page-heading"><div><div className="eyebrow">Assessment in progress</div><h1 className="page-title">{attempt.examTitle}</h1><p className="page-subtitle">Your answers are submitted securely and scored on the server.</p></div></div>
@@ -33,5 +33,5 @@ export default async function TakeExamPage({ params }: { params: Promise<{ attem
         optionsSnapshot: question.optionsSnapshot,
       }))} />
     </main>
-  </DashboardShell>
+  </DashboardLayout>
 }

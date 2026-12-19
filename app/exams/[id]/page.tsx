@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, CalendarClock, CheckCircle2, Clock3, FileQuestion } from 'lucide-react'
 import { startExam } from '@/app/actions/learning'
-import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getStudentProfile } from '@/lib/data'
 import { getExamDetailsForStudent } from '@/lib/student-queries'
@@ -21,7 +21,7 @@ export default async function ExamDetailsPage({ params }: { params: Promise<{ id
   const canStart = Boolean(activeAttempt || exam.attempts.filter((attempt) => attempt.status === 'submitted').length < exam.maxAttempts)
   const scheduledInFuture = exam.startsAt && exam.startsAt > new Date()
   const ended = exam.endsAt && exam.endsAt < new Date()
-  return <DashboardShell user={user} studentCode={profile.studentCode}>
+  return <DashboardLayout user={user} studentCode={profile.studentCode}>
     <main className="content">
       <Link className="back-link" href="/exams"><ArrowLeft aria-hidden="true" size={15} /> All exams</Link>
       <div className="page-heading"><div><div className="eyebrow">{exam.examType} · {exam.batchName}</div><h1 className="page-title">{exam.title}</h1><p className="page-subtitle">{exam.description || 'Read each question carefully and submit your answers before time runs out.'}</p></div></div>
@@ -36,5 +36,5 @@ export default async function ExamDetailsPage({ params }: { params: Promise<{ id
         <aside className="exam-note"><span className="eyebrow">A few helpful notes</span><h2>Settle in before you start.</h2><ul><li>Choose a quiet place and keep your device charged.</li><li>Your answers are checked when you submit the exam.</li><li>Leaving the page does not pause the timer.</li></ul><span className="exam-note-meta">Your latest attempt: {exam.attempts.length ? `${exam.attempts[0].status.replace('_', ' ')} · ${exam.attempts[0].totalMarks ?? 'score pending'}` : 'Not started'}</span></aside>
       </div>
     </main>
-  </DashboardShell>
+  </DashboardLayout>
 }

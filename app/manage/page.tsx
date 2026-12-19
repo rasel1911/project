@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { and, desc, eq } from 'drizzle-orm'
 import { BookOpenCheck, CircleAlert, GraduationCap, Megaphone, PlusCircle } from 'lucide-react'
-import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { AnnouncementForm, AttendanceForm, ClassSessionForm, CourseForm, ExamForm, LessonForm, QuestionEditForm, QuestionForm, QuestionJsonImportForm } from '@/components/dashboard/manage-forms'
 import { getSignedInUser } from '@/lib/auth/session'
 import { db } from '@/lib/db'
@@ -15,7 +15,7 @@ export default async function ManagePage() {
   if (!user) redirect('/sign-in')
   const profile = await getStudentProfile(user.id)
   if (!profile) redirect('/onboarding')
-  if (user.role !== 'admin') return <DashboardShell user={user} studentCode={profile.studentCode}><main className="content"><section className="panel access-panel"><span className="access-icon"><CircleAlert aria-hidden="true" size={22} /></span><div className="eyebrow">Staff workspace</div><h1 className="page-title">Management tools</h1><p className="page-subtitle">This area is for platform administrators. Your current account does not have the required role.</p><p className="access-help">Ask an existing platform administrator to grant your account the appropriate access.</p></section></main></DashboardShell>
+  if (user.role !== 'admin') return <DashboardLayout user={user} studentCode={profile.studentCode}><main className="content"><section className="panel access-panel"><span className="access-icon"><CircleAlert aria-hidden="true" size={22} /></span><div className="eyebrow">Staff workspace</div><h1 className="page-title">Management tools</h1><p className="page-subtitle">This area is for platform administrators. Your current account does not have the required role.</p><p className="access-help">Ask an existing platform administrator to grant your account the appropriate access.</p></section></main></DashboardLayout>
 
   const [courseRows, subjectRows, batchRows, chapterRows, questionRows, examRows, sessionRows, students] = await Promise.all([
     db.select({ id: courses.id, title: courses.title, status: courses.status, subject: subjects.name }).from(courses).innerJoin(subjects, eq(courses.subjectId, subjects.id)).orderBy(desc(courses.createdAt)).limit(20),
@@ -28,7 +28,7 @@ export default async function ManagePage() {
     db.select({ id: studentProfiles.userId, name: authUsers.name, email: authUsers.email }).from(studentProfiles).innerJoin(authUsers, eq(studentProfiles.userId, authUsers.id)).where(eq(studentProfiles.status, 'active')).orderBy(authUsers.name).limit(250),
   ])
   const performanceRows = await db.select({ id: examAttempts.id, student: authUsers.name, exam: exams.title, score: examAttempts.totalMarks, submittedAt: examAttempts.submittedAt }).from(examAttempts).innerJoin(authUsers, eq(examAttempts.studentId, authUsers.id)).innerJoin(exams, eq(examAttempts.examId, exams.id)).where(eq(examAttempts.status, 'submitted')).orderBy(desc(examAttempts.submittedAt)).limit(20)
-  return <DashboardShell user={user} studentCode={profile.studentCode}>
+  return <DashboardLayout user={user} studentCode={profile.studentCode}>
     <main className="content">
       <div className="page-heading"><div><div className="eyebrow">Platform operations</div><h1 className="page-title">Teaching workspace</h1><p className="page-subtitle">Publish courses, build exams, take attendance, and share announcements.</p></div><span className="pill">Administrator</span></div>
       <section className="panel manage-table"><div className="panel-heading"><div><h2 className="panel-title">Student performance</h2><p className="panel-caption">Recent submitted exam attempts.</p></div><span className="pill">{performanceRows.length} submissions</span></div>{performanceRows.length ? <div className="table-wrap"><table className="table"><thead><tr><th>Student</th><th>Exam</th><th>Score</th><th>Submitted</th></tr></thead><tbody>{performanceRows.map((row) => <tr key={row.id}><td>{row.student}</td><td>{row.exam}</td><td>{row.score ?? 'Pending'}</td><td>{row.submittedAt ? new Date(row.submittedAt).toLocaleDateString() : '-'}</td></tr>)}</tbody></table></div> : <div className="empty-state"><span>No submitted exams yet.</span></div>}</section>
@@ -47,5 +47,5 @@ export default async function ManagePage() {
         <p className="manage-counts">{subjectRows.length} subjects · {batchRows.length} active classes · {questionRows.length} published questions · {examRows.length} exams</p>
       </section>
     </main>
-  </DashboardShell>
+  </DashboardLayout>
 }

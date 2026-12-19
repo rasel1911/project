@@ -113,11 +113,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .user-meta { min-width: 0; }
 .user-name { color: #fff; font-size: 12px; font-weight: 650; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-detail { color: color-mix(in srgb, var(--background) 78%, transparent); font-size: 11px; }
-.main-pane { min-width: 0; }
+.main-pane { display: flex; flex-direction: column; min-height: 100vh; min-width: 0; }
 .topbar { align-items: center; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; min-height: 76px; padding: 16px clamp(20px, 4vw, 56px); }
-.crumb { color: var(--muted-foreground); font-size: 12px; }
+.topbar-brand { align-items: center; display: none; gap: 9px; }
+.topbar-brand .brand-mark { height: 34px; width: 34px; }
+.topbar-brand .brand-name { color: var(--foreground); font-size: 15px; }
+.crumb { color: var(--muted-foreground); font-size: 12px; margin-right: auto; }
+.crumb span { color: var(--border); margin: 0 7px; }
 .topbar-right { align-items: center; display: flex; gap: 11px; }
 .topbar-date { color: var(--muted-foreground); font-size: 12px; }
+.dashboard-content { flex: 1; }
+.dashboard-footer { align-items: center; border-top: 1px solid var(--border); color: var(--muted-foreground); display: flex; font-size: 11px; justify-content: space-between; margin: 0 clamp(20px, 4vw, 56px); padding: 16px 0 20px; }
+.dashboard-footer a { color: var(--primary); font-weight: 600; }
+.dashboard-footer a:hover { text-decoration: underline; }
 .content { margin: 0 auto; max-width: 1370px; padding: 38px clamp(20px, 4vw, 56px) 56px; }
 .page-heading { align-items: flex-end; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; margin-bottom: 28px; }
 .eyebrow { color: var(--primary); font-size: 11px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
@@ -210,12 +218,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (max-width: 700px) {
   .app-frame { display: block; }
   .sidebar { display: none; }
-  .topbar { min-height: 64px; padding: 12px 18px; }
+  .topbar { gap: 12px; min-height: 64px; padding: 12px 18px; }
+  .topbar-brand { display: inline-flex; }
+  .crumb { display: none; }
   .topbar-date { display: none; }
   .mobile-nav { background: var(--foreground); color: var(--background); display: flex; gap: 5px; overflow-x: auto; padding: 0 12px 10px; }
   .mobile-nav a { align-items: center; border-radius: 8px; color: color-mix(in srgb, var(--background) 86%, transparent); display: inline-flex; flex: 0 0 auto; font-size: 11px; gap: 6px; padding: 8px 10px; }
   .mobile-nav a.active { background: color-mix(in srgb, var(--background) 14%, transparent); color: #fff; }
   .content { padding: 27px 16px 42px; }
+  .dashboard-footer { margin: 0 16px; }
   .stats-grid { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat-card { min-height: 108px; padding: 15px; }
   .stat-card:last-child { grid-column: 1 / -1; }

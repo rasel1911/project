@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowRight, ClipboardCheck, Clock3 } from 'lucide-react'
-import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getStudentProfile } from '@/lib/data'
 import { getExamCatalogForStudent } from '@/lib/student-queries'
@@ -14,7 +14,7 @@ export default async function ExamsPage() {
   if (!profile) redirect('/onboarding')
   const exams = await getExamCatalogForStudent(user.id)
   const uniqueExams = [...new Map(exams.map((exam) => [exam.id, exam])).values()]
-  return <DashboardShell user={user} studentCode={profile.studentCode}>
+  return <DashboardLayout user={user} studentCode={profile.studentCode}>
     <main className="content">
       <div className="page-heading"><div><div className="eyebrow">Practice with purpose</div><h1 className="page-title">Exams</h1><p className="page-subtitle">Practice sets and scheduled exams assigned to your classes.</p></div></div>
       {uniqueExams.length ? <div className="exam-list-grid">{uniqueExams.map((exam) => {
@@ -27,5 +27,5 @@ export default async function ExamsPage() {
         </article>
       })}</div> : <div className="empty-state catalog-empty"><ClipboardCheck aria-hidden="true" size={24} /><strong>No exams assigned yet</strong><span>When a teacher publishes an exam for one of your classes, it will show here.</span><Link className="panel-link" href="/courses">Browse available courses</Link></div>}
     </main>
-  </DashboardShell>
+  </DashboardLayout>
 }

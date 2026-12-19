@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowRight, BookOpen, CheckCircle2, GraduationCap } from 'lucide-react'
 import { enrollInCourse } from '@/app/actions/learning'
-import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getCourseCatalog, getStudentProfile } from '@/lib/data'
 
@@ -15,7 +15,7 @@ export default async function CoursesPage() {
   if (!profile) redirect('/onboarding')
   const courses = await getCourseCatalog(user.id)
   const uniqueCourses = [...new Map(courses.map((item) => [item.courseId, item])).values()]
-  return <DashboardShell user={user} studentCode={profile.studentCode}>
+  return <DashboardLayout user={user} studentCode={profile.studentCode}>
     <main className="content">
       <div className="page-heading"><div><div className="eyebrow">Your learning path</div><h1 className="page-title">Courses</h1><p className="page-subtitle">Courses and classes aligned with your {profile.academicGroup} group.</p></div></div>
       <div className="course-banner"><Image src="/study-session.png" alt="A student preparing notes at a desk" width={900} height={600} /><div><span className="eyebrow">Study with intention</span><h2>Build understanding, one lesson at a time.</h2><p>Join a class to access its lessons, updates, and assigned exams.</p></div></div>
@@ -33,5 +33,5 @@ export default async function CoursesPage() {
         </article>
       })}</div> : <div className="empty-state catalog-empty"><BookOpen aria-hidden="true" size={24} /><strong>No courses for this group just yet</strong><span>New classes will appear here as they are published by your teachers.</span><Link className="panel-link" href="/">Back to overview</Link></div>}
     </main>
-  </DashboardShell>
+  </DashboardLayout>
 }
