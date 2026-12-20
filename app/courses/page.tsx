@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowRight, BookOpen, CheckCircle2, GraduationCap } from 'lucide-react'
 import { enrollInCourse } from '@/app/actions/learning'
-import { DashboardLayout } from '@/components/layout/dashboard-layout'
+import { DashboardLayout } from '@/components/layout/layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getCourseCatalog, getStudentProfile } from '@/lib/data'
 

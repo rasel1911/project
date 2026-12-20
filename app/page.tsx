@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { DashboardHome } from '@/components/dashboard/dashboard-home'
-import { DashboardLayout } from '@/components/layout/dashboard-layout'
+import { DashboardLayout } from '@/components/layout/layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getDashboardData } from '@/lib/data'
 

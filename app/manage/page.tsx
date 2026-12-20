@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { and, desc, eq } from 'drizzle-orm'
 import { BookOpenCheck, CircleAlert, GraduationCap, Megaphone, PlusCircle } from 'lucide-react'
-import { DashboardLayout } from '@/components/layout/dashboard-layout'
+import { DashboardLayout } from '@/components/layout/layout'
 import { AnnouncementForm, AttendanceForm, ClassSessionForm, CourseForm, ExamForm, LessonForm, QuestionEditForm, QuestionForm, QuestionJsonImportForm } from '@/components/dashboard/manage-forms'
 import { getSignedInUser } from '@/lib/auth/session'
 import { db } from '@/lib/db'

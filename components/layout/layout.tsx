@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { DashboardFooter } from '@/components/layout/dashboard-footer'
-import { DashboardHeader } from '@/components/layout/dashboard-header'
-import { DashboardMobileNavbar, DashboardNavbar } from '@/components/layout/dashboard-navbar'
+import { DashboardFooter } from '@/components/layout/footer'
+import { DashboardHeader } from '@/components/layout/header'
+import { DashboardMobileNavbar, DashboardNavbar } from '@/components/layout/navbar'
 
 export function DashboardLayout({
   children,

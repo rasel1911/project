@@ -89,8 +89,13 @@ export async function startExam(formData: FormData) {
       .from(examQuestions)
       .where(eq(examQuestions.examId, examId))
       .orderBy(examQuestions.position)
-    for (const item of examQuestionRows) {
-      const [question] = await tx.select({
+    const questionIds = examQuestionRows.map((item) => item.questionId)
+    if (!questionIds.length) {
+      attemptId = attempt.id
+      return
+    }
+    const [questionRows, optionRows, answerRows] = await Promise.all([
+      tx.select({
         id: questions.id,
         text: questions.questionText,
         type: questions.questionType,
@@ -98,26 +103,43 @@ export async function startExam(formData: FormData) {
         explanation: questions.explanation,
         negativeMarks: questions.negativeMarks,
       }).from(questions)
-        .where(and(eq(questions.id, item.questionId), eq(questions.status, 'published')))
-        .limit(1)
-      if (!question) continue
-      const options = await tx.select({ id: questionOptions.id, text: questionOptions.optionText, order: questionOptions.optionOrder })
+        .where(and(inArray(questions.id, questionIds), eq(questions.status, 'published'))),
+      tx.select({ id: questionOptions.id, questionId: questionOptions.questionId, text: questionOptions.optionText, order: questionOptions.optionOrder })
         .from(questionOptions)
-        .where(eq(questionOptions.questionId, question.id))
-        .orderBy(questionOptions.optionOrder)
-      const answers = await tx.select({ optionId: questionAnswers.optionId }).from(questionAnswers)
-        .where(eq(questionAnswers.questionId, question.id))
-      await tx.insert(attemptQuestions).values({
+        .where(inArray(questionOptions.questionId, questionIds))
+        .orderBy(questionOptions.questionId, questionOptions.optionOrder),
+      tx.select({ questionId: questionAnswers.questionId, optionId: questionAnswers.optionId })
+        .from(questionAnswers)
+        .where(inArray(questionAnswers.questionId, questionIds)),
+    ])
+    const questionsById = new Map(questionRows.map((question) => [question.id, question]))
+    const optionsByQuestion = new Map<string, OptionSnapshot[]>()
+    for (const option of optionRows) {
+      const options = optionsByQuestion.get(option.questionId) ?? []
+      options.push({ id: option.id, text: option.text, order: option.order })
+      optionsByQuestion.set(option.questionId, options)
+    }
+    const answersByQuestion = new Map<string, string[]>()
+    for (const answer of answerRows) {
+      const answers = answersByQuestion.get(answer.questionId) ?? []
+      answers.push(answer.optionId)
+      answersByQuestion.set(answer.questionId, answers)
+    }
+    const snapshots = examQuestionRows.flatMap((item, index) => {
+      const question = questionsById.get(item.questionId)
+      if (!question) return []
+      return [{
         attemptId: attempt.id,
         questionId: question.id,
-        position: examQuestionRows.indexOf(item) + 1,
+        position: index + 1,
         questionSnapshot: { text: question.text, type: question.type, difficulty: question.difficulty, explanation: question.explanation },
-        optionsSnapshot: options,
-        correctOptionIds: answers.map((answer) => answer.optionId),
+        optionsSnapshot: optionsByQuestion.get(question.id) ?? [],
+        correctOptionIds: answersByQuestion.get(question.id) ?? [],
         marks: item.marks,
         negativeMarks: question.negativeMarks,
-      })
-    }
+      }]
+    })
+    if (snapshots.length) await tx.insert(attemptQuestions).values(snapshots)
     attemptId = attempt.id
   })
 

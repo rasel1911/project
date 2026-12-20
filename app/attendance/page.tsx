@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { CalendarCheck2, CalendarX2 } from 'lucide-react'
-import { DashboardLayout } from '@/components/layout/dashboard-layout'
+import { DashboardLayout } from '@/components/layout/layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getStudentAttendance, getStudentProfile } from '@/lib/data'
 

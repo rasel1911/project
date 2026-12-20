@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, CheckCircle2, CircleHelp, Clock3, XCircle } from 'lucide-react'
-import { DashboardLayout } from '@/components/layout/dashboard-layout'
+import { DashboardLayout } from '@/components/layout/layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getStudentProfile } from '@/lib/data'
 import { getExamResultForStudent } from '@/lib/student-queries'

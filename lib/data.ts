@@ -31,8 +31,9 @@ export async function getDashboardData(userId: string) {
     .where(and(eq(enrollments.studentId, userId), eq(enrollments.status, 'active')))
   const batchIds = activeEnrollments.map((row) => row.batchId)
 
-  const courseRows = batchIds.length
-    ? await db.select({
+  const [courseRows, examRows, attemptCountRows, attendanceCountRows, announcementRows] = await Promise.all([
+    batchIds.length
+      ? db.select({
         courseId: courses.id,
         title: courses.title,
         subjectName: subjects.name,
@@ -43,51 +44,59 @@ export async function getDashboardData(userId: string) {
         .innerJoin(subjects, eq(courses.subjectId, subjects.id))
         .where(and(eq(enrollments.studentId, userId), eq(enrollments.status, 'active'), eq(courses.status, 'published')))
         .orderBy(desc(enrollments.enrolledAt))
-    : []
+      : Promise.resolve([]),
+    batchIds.length
+      ? db.select({
+          id: exams.id,
+          title: exams.title,
+          durationMinutes: exams.durationMinutes,
+          startsAt: exams.startsAt,
+          endsAt: exams.endsAt,
+          examType: exams.examType,
+        }).from(examBatches)
+          .innerJoin(exams, eq(examBatches.examId, exams.id))
+          .where(and(inArray(examBatches.batchId, batchIds), eq(exams.status, 'published'), or(isNull(exams.startsAt), gt(exams.startsAt, new Date(Date.now() - 86_400_000)))))
+          .orderBy(exams.startsAt)
+          .limit(4)
+      : Promise.resolve([]),
+    db.select({ value: count() }).from(examAttempts)
+      .where(and(eq(examAttempts.studentId, userId), eq(examAttempts.status, 'submitted'))),
+    db.select({ value: count() }).from(attendance)
+      .where(and(eq(attendance.studentId, userId), eq(attendance.status, 'present'))),
+    db.select({ id: announcements.id, title: announcements.title, body: announcements.body, publishedAt: announcements.publishedAt })
+      .from(announcements)
+      .where(and(isNotNull(announcements.publishedAt), batchIds.length ? or(isNull(announcements.batchId), inArray(announcements.batchId, batchIds)) : isNull(announcements.batchId)))
+      .orderBy(desc(announcements.publishedAt))
+      .limit(3),
+  ])
+  const [attemptCount] = attemptCountRows
+  const [attendanceCountRow] = attendanceCountRows
 
+  let publishedLessons: { id: string; courseId: string }[] = []
+  let completedLessonRows: { lessonId: string }[] = []
   const courseIds = [...new Set(courseRows.map((course) => course.courseId))]
-  const publishedLessons = courseIds.length
-    ? await db.select({ id: lessons.id, courseId: lessons.courseId })
+  if (courseIds.length) {
+    publishedLessons = await db.select({ id: lessons.id, courseId: lessons.courseId })
         .from(lessons)
         .where(and(inArray(lessons.courseId, courseIds), eq(lessons.status, 'published')))
-    : []
-  const completedLessonRows = publishedLessons.length
-    ? await db.select({ lessonId: lessonProgress.lessonId })
+    if (publishedLessons.length) {
+      completedLessonRows = await db.select({ lessonId: lessonProgress.lessonId })
         .from(lessonProgress)
         .where(and(eq(lessonProgress.studentId, userId), inArray(lessonProgress.lessonId, publishedLessons.map((lesson) => lesson.id))))
-    : []
+    }
+  }
   const completedLessonIds = new Set(completedLessonRows.map((item) => item.lessonId))
+  const lessonsByCourse = new Map<string, { id: string; courseId: string }[]>()
+  for (const lesson of publishedLessons) {
+    const courseLessons = lessonsByCourse.get(lesson.courseId) ?? []
+    courseLessons.push(lesson)
+    lessonsByCourse.set(lesson.courseId, courseLessons)
+  }
   const courseProgress = courseRows.map((course) => {
-    const courseLessons = publishedLessons.filter((lesson) => lesson.courseId === course.courseId)
+    const courseLessons = lessonsByCourse.get(course.courseId) ?? []
     const complete = courseLessons.filter((lesson) => completedLessonIds.has(lesson.id)).length
     return { ...course, lessonCount: courseLessons.length, complete, percent: courseLessons.length ? Math.round((complete / courseLessons.length) * 100) : 0 }
   })
-
-  const examRows = batchIds.length
-    ? await db.select({
-        id: exams.id,
-        title: exams.title,
-        durationMinutes: exams.durationMinutes,
-        startsAt: exams.startsAt,
-        endsAt: exams.endsAt,
-        examType: exams.examType,
-      }).from(examBatches)
-        .innerJoin(exams, eq(examBatches.examId, exams.id))
-        .where(and(inArray(examBatches.batchId, batchIds), eq(exams.status, 'published'), or(isNull(exams.startsAt), gt(exams.startsAt, new Date(Date.now() - 86_400_000)))))
-        .orderBy(exams.startsAt)
-        .limit(4)
-    : []
-
-  const [attemptCount] = await db.select({ value: count() }).from(examAttempts)
-    .where(and(eq(examAttempts.studentId, userId), eq(examAttempts.status, 'submitted')))
-  const [attendanceCount] = await db.select({ value: count() }).from(attendance)
-    .where(and(eq(attendance.studentId, userId), eq(attendance.status, 'present')))
-
-  const announcementRows = await db.select({ id: announcements.id, title: announcements.title, body: announcements.body, publishedAt: announcements.publishedAt })
-    .from(announcements)
-    .where(and(isNotNull(announcements.publishedAt), batchIds.length ? or(isNull(announcements.batchId), inArray(announcements.batchId, batchIds)) : isNull(announcements.batchId)))
-    .orderBy(desc(announcements.publishedAt))
-    .limit(3)
 
   return {
     profile,
@@ -96,7 +105,7 @@ export async function getDashboardData(userId: string) {
     completedLessons: completedLessonRows.length,
     totalLessons: publishedLessons.length,
     submittedExams: attemptCount?.value ?? 0,
-    attendedSessions: attendanceCount?.value ?? 0,
+    attendedSessions: attendanceCountRow?.value ?? 0,
     announcements: announcementRows,
   }
 }

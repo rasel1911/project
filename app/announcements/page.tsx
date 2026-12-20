@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { Megaphone } from 'lucide-react'
-import { DashboardLayout } from '@/components/layout/dashboard-layout'
+import { DashboardLayout } from '@/components/layout/layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getStudentProfile } from '@/lib/data'
 import { getAnnouncementsForStudent } from '@/lib/student-queries'

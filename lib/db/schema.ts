@@ -86,7 +86,7 @@ export const enrollments = pgTable('enrollments', {
   batchId: uuid('batch_id').notNull().references(() => batches.id, { onDelete: 'cascade' }),
   status: text('status').notNull().default('active'),
   enrolledAt: timestamp('enrolled_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [unique().on(t.studentId, t.batchId), index().on(t.batchId)])
+}, (t) => [unique().on(t.studentId, t.batchId), index().on(t.batchId), index().on(t.studentId, t.status)])
 
 export const lessons = pgTable('lessons', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -107,7 +107,7 @@ export const lessonProgress = pgTable('lesson_progress', {
   lessonId: uuid('lesson_id').notNull().references(() => lessons.id, { onDelete: 'cascade' }),
   studentId: uuid('student_id').notNull().references(() => studentProfiles.userId, { onDelete: 'cascade' }),
   completedAt: timestamp('completed_at', { withTimezone: true }),
-}, (t) => [unique().on(t.lessonId, t.studentId)])
+}, (t) => [unique().on(t.lessonId, t.studentId), index().on(t.studentId, t.lessonId)])
 
 export const questions = pgTable('questions', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -164,7 +164,7 @@ export const exams = pgTable('exams', {
 export const examBatches = pgTable('exam_batches', {
   examId: uuid('exam_id').notNull().references(() => exams.id, { onDelete: 'cascade' }),
   batchId: uuid('batch_id').notNull().references(() => batches.id, { onDelete: 'cascade' }),
-}, (t) => [primaryKey({ columns: [t.examId, t.batchId] })])
+}, (t) => [primaryKey({ columns: [t.examId, t.batchId] }), index().on(t.batchId, t.examId)])
 
 export const examQuestions = pgTable('exam_questions', {
   examId: uuid('exam_id').notNull().references(() => exams.id, { onDelete: 'cascade' }),
@@ -243,7 +243,7 @@ export const attendance = pgTable('attendance', {
   status: text('status').notNull(),
   recordedBy: uuid('recorded_by').notNull().references(() => authUsers.id),
   recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [unique().on(t.sessionId, t.studentId)])
+}, (t) => [unique().on(t.sessionId, t.studentId), index().on(t.studentId, t.status)])
 
 export const notifications = pgTable('notifications', {
   id: uuid('id').primaryKey().defaultRandom(),
