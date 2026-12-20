@@ -1,7 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, CheckCircle2, CircleHelp, Clock3, XCircle } from 'lucide-react'
-import { DashboardLayout } from '@/components/layout/layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getStudentProfile } from '@/lib/data'
 import { getExamResultForStudent } from '@/lib/student-queries'
@@ -16,7 +15,7 @@ export default async function ExamResultPage({ params }: { params: Promise<{ att
   if (!profile) redirect('/onboarding')
   if (!result) notFound()
   const completed = result.status === 'submitted'
-  return <DashboardLayout user={user} studentCode={profile.studentCode}>
+  return (
     <main className="content">
       <Link className="back-link" href="/exams"><ArrowLeft aria-hidden="true" size={15} /> All exams</Link>
       <section className="result-card">
@@ -29,5 +28,5 @@ export default async function ExamResultPage({ params }: { params: Promise<{ att
         <Link className="button" href="/exams">Back to exams</Link>
       </section>
     </main>
-  </DashboardLayout>
+  )
 }

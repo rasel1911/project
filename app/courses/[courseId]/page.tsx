@@ -2,7 +2,6 @@ import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, BookOpen, CheckCircle2, Circle, GraduationCap } from 'lucide-react'
 import { markLessonComplete } from '@/app/actions/learning'
-import { DashboardLayout } from '@/components/layout/layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getStudentProfile } from '@/lib/data'
 import { getCourseDetailsForStudent } from '@/lib/student-queries'
@@ -17,7 +16,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ c
   if (!profile) redirect('/onboarding')
   if (!course) notFound()
   const completeCount = course.lessons.filter((lesson) => lesson.completed).length
-  return <DashboardLayout user={user} studentCode={profile.studentCode}>
+  return (
     <main className="content">
       <Link className="back-link" href="/courses"><ArrowLeft aria-hidden="true" size={15} /> All courses</Link>
       <div className="page-heading course-detail-heading"><div><div className="eyebrow">{course.subjectName}</div><h1 className="page-title">{course.title}</h1><p className="page-subtitle">{course.description || 'Work through each lesson at your own pace.'}</p></div><span className="progress-chip">{completeCount}/{course.lessons.length} lessons</span></div>
@@ -29,5 +28,5 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ c
         </article>)}</div> : <div className="empty-state"><GraduationCap aria-hidden="true" size={22} /><strong>Lessons are on the way</strong><span>Your teacher hasn’t published lessons for this course yet.</span></div>}
       </section>
     </main>
-  </DashboardLayout>
+  )
 }

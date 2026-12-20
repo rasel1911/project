@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation'
 import { updateStudentProfile } from '@/app/actions/onboarding'
-import { DashboardLayout } from '@/components/layout/layout'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getStudentProfile } from '@/lib/data'
 
@@ -10,7 +9,7 @@ export default async function ProfilePage() {
   const user = await requireSignedInUser()
   const profile = await getStudentProfile(user.id)
   if (!profile) redirect('/onboarding')
-  return <DashboardLayout user={user} studentCode={profile.studentCode}>
+  return (
     <main className="content">
       <div className="page-heading"><div><div className="eyebrow">Account details</div><h1 className="page-title">My profile</h1><p className="page-subtitle">Your account identity is managed securely by EduHSC.</p></div></div>
       <section className="panel profile-panel"><div className="profile-identity"><span className="profile-avatar">{user.name.trim().slice(0, 1).toUpperCase()}</span><div><h2>{user.name}</h2><p>{user.email}</p></div></div>
@@ -23,5 +22,5 @@ export default async function ProfilePage() {
         </form>
       </section>
     </main>
-  </DashboardLayout>
+  )
 }
