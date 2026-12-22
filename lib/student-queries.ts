@@ -30,7 +30,7 @@ export async function getCourseDetailsForStudent(userId: string, courseId: strin
     .where(and(eq(enrollments.studentId, userId), eq(enrollments.status, 'active'), eq(courses.id, courseId)))
     .limit(1)
   if (!course) return null
-  const courseLessons = await db.select({ id: lessons.id, title: lessons.title, summary: lessons.summary, content: lessons.content, position: lessons.position })
+  const courseLessons = await db.select({ id: lessons.id, title: lessons.title, summary: lessons.summary, content: lessons.content, videoUrl: lessons.videoUrl, position: lessons.position })
     .from(lessons)
     .where(and(eq(lessons.courseId, courseId), eq(lessons.status, 'published')))
     .orderBy(lessons.position, lessons.title)

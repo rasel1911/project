@@ -29,7 +29,8 @@ export function LessonForm({ courses }: { courses: { id: string; title: string }
     <div className="field"><label htmlFor="lesson-course">Course</label><select defaultValue="" id="lesson-course" name="courseId" required><option disabled value="">Select a course</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></div>
     <div className="field"><label htmlFor="lesson-title">Lesson title</label><input id="lesson-title" maxLength={160} minLength={3} name="title" placeholder="Vectors and their applications" required /></div>
     <div className="field"><label htmlFor="lesson-summary">Short summary</label><input id="lesson-summary" maxLength={500} name="summary" placeholder="A brief introduction" /></div>
-    <div className="field"><label htmlFor="lesson-content">Lesson notes</label><textarea id="lesson-content" maxLength={30000} minLength={10} name="content" placeholder="Write the lesson content…" required /></div>
+    <div className="field"><label htmlFor="lesson-content">Lesson content</label><textarea id="lesson-content" maxLength={20000} name="content" placeholder="Write the lesson content here" /></div>
+    <div className="field"><label htmlFor="lesson-video-url">YouTube video link</label><input id="lesson-video-url" maxLength={500} name="videoUrl" placeholder="https://www.youtube.com/watch?v=…" required type="url" /><span className="field-hint">Students can watch the video directly in the course.</span></div>
     <Feedback state={state} /><button className="button" disabled={pending || !courses.length} type="submit">{pending ? 'Saving…' : 'Publish lesson'}</button>
   </form>
 }

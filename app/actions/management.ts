@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { requireAdmin } from '@/lib/auth/session'
 import { db } from '@/lib/db'
 import { announcements, attendance, authUsers, batches, chapters, classSessions, courses, examBatches, examQuestions, exams, lessons, questionAnswers, questionOptions, questions, studentProfiles, subjects } from '@/lib/db/schema'
+import { getYouTubeVideoId } from '@/lib/youtube'
 
 export type ActionState = { message?: string; error?: string }
 const groups = ['science', 'business', 'humanities'] as const
@@ -46,14 +47,17 @@ export async function createLessonAction(_state: ActionState, formData: FormData
   const title = String(formData.get('title') ?? '').trim()
   const summary = String(formData.get('summary') ?? '').trim()
   const content = String(formData.get('content') ?? '').trim()
-  if (!/^[0-9a-f-]{36}$/i.test(courseId) || title.length < 3 || title.length > 160 || content.length < 10 || content.length > 30_000 || summary.length > 500) return { error: 'Check the lesson details and content.' }
+  const videoUrl = String(formData.get('videoUrl') ?? '').trim()
+  const videoId = getYouTubeVideoId(videoUrl)
+  if (!/^[0-9a-f-]{36}$/i.test(courseId) || title.length < 3 || title.length > 160 || summary.length > 500 || content.length > 20_000 || !videoId) return { error: 'Check the lesson details, content length, and YouTube video link.' }
   const [course] = await db.select({ id: courses.id, subjectId: courses.subjectId }).from(courses).where(eq(courses.id, courseId)).limit(1)
   if (!course) return { error: 'That course could not be found.' }
   const [chapter] = await db.select({ id: chapters.id }).from(chapters).where(and(eq(chapters.subjectId, course.subjectId), eq(chapters.chapterNumber, 1))).limit(1)
   if (!chapter) return { error: 'This course is missing its first chapter.' }
-  await db.insert(lessons).values({ courseId, chapterId: chapter.id, title, summary: summary || null, content, status: 'published', createdBy: user.id })
+  await db.insert(lessons).values({ courseId, chapterId: chapter.id, title, summary: summary || null, content: content || null, videoUrl: `https://www.youtube.com/watch?v=${videoId}`, status: 'published', createdBy: user.id })
   revalidatePath('/manage')
   revalidatePath('/courses')
+  revalidatePath(`/courses/${courseId}`)
   revalidatePath('/')
   return { message: 'Lesson added to the course.' }
 }

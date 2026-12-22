@@ -270,9 +270,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .lesson-card:first-child { padding-top: 2px; }
 .lesson-card:last-child { border-bottom: 0; padding-bottom: 0; }
 .lesson-index { color: var(--primary); font-family: var(--font-geist-mono), monospace; font-size: 12px; font-weight: 650; padding-top: 2px; }
+.lesson-trigger { background: none; border: 0; color: inherit; cursor: pointer; display: flex; flex-direction: column; padding: 0; text-align: left; width: 100%; }
+.lesson-trigger-title { font-size: 14px; font-weight: 650; }
+.lesson-trigger:hover .lesson-trigger-title { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .lesson-content h3 { font-size: 14px; font-weight: 650; margin: 0; }
 .lesson-summary { color: var(--muted-foreground); font-size: 12px; margin: 5px 0 0; }
+.lesson-video { aspect-ratio: 16 / 9; margin-top: 15px; max-width: 720px; overflow: hidden; position: relative; width: 100%; }
+.lesson-video iframe { border: 0; height: 100%; left: 0; position: absolute; top: 0; width: 100%; }
 .lesson-notes { color: var(--foreground); font-size: 13px; line-height: 1.7; margin-top: 15px; white-space: pre-wrap; }
+.lesson-dialog { background: var(--card); border: 1px solid var(--border); border-radius: 16px; color: var(--foreground); inset: 50% auto auto 50%; margin: 0; max-height: min(90vh, 900px); max-width: 920px; overflow: auto; padding: 0; position: fixed; transform: translate(-50%, -50%); width: calc(100% - 32px); }
+.lesson-dialog::backdrop { background: rgb(15 23 42 / 65%); }
+.lesson-dialog-content { padding: clamp(18px, 4vw, 30px); }
+.lesson-dialog-header { align-items: flex-start; display: flex; gap: 18px; justify-content: space-between; }
+.lesson-dialog-header h2 { font-size: clamp(20px, 3vw, 26px); font-weight: 660; letter-spacing: -.04em; margin: 6px 0 0; }
+.lesson-dialog-summary, .lesson-course-description { color: var(--muted-foreground); font-size: 13px; line-height: 1.65; margin: 8px 0 0; }
+.lesson-dialog-close { flex: 0 0 auto; }
+.lesson-course-description { border-bottom: 1px solid var(--border); margin-top: 18px; padding-bottom: 16px; }
+.lesson-dialog .lesson-video { margin-top: 20px; max-width: none; }
+.lesson-dialog .lesson-notes { margin-top: 20px; }
 .completed-label { align-items: center; color: var(--primary); display: inline-flex; font-size: 11px; gap: 6px; padding-top: 5px; }
 .lesson-complete:hover { background: var(--secondary); color: var(--primary); }
 .exam-card-top { align-items: center; display: flex; justify-content: space-between; }
