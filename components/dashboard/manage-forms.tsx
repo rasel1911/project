@@ -1,7 +1,7 @@
 'use client'
 
-import { useActionState } from 'react'
-import { createAnnouncementAction, createClassSessionAction, createCourseAction, createExamAction, createLessonAction, createQuestionAction, deleteQuestionAction, importQuestionsJsonAction, recordAttendanceAction, updateQuestionAction, type ActionState } from '@/app/actions/management'
+import { useActionState, useId } from 'react'
+import { createAnnouncementAction, createClassSessionAction, createCourseAction, createExamAction, createLessonAction, createQuestionAction, deleteLessonAction, deleteQuestionAction, importQuestionsJsonAction, recordAttendanceAction, updateLessonAction, updateQuestionAction, type ActionState } from '@/app/actions/management'
 
 const initialState: ActionState = {}
 function Feedback({ state }: { state: ActionState }) {
@@ -33,6 +33,36 @@ export function LessonForm({ courses }: { courses: { id: string; title: string }
     <div className="field"><label htmlFor="lesson-video-url">YouTube video link</label><input id="lesson-video-url" maxLength={500} name="videoUrl" placeholder="https://www.youtube.com/watch?v=…" required type="url" /><span className="field-hint">Students can watch the video directly in the course.</span></div>
     <Feedback state={state} /><button className="button" disabled={pending || !courses.length} type="submit">{pending ? 'Saving…' : 'Publish lesson'}</button>
   </form>
+}
+
+export function LessonEditForm({ lesson }: { lesson: { id: string; title: string; summary: string | null; content: string | null; videoUrl: string | null } }) {
+  const [state, action, pending] = useActionState(updateLessonAction, initialState)
+  const [deleteState, deleteAction, deletePending] = useActionState(deleteLessonAction, initialState)
+  const fieldId = useId()
+  return <details className="lesson-edit-details">
+    <summary>Edit lesson</summary>
+    <form action={action} className="form-shell">
+      <input name="lessonId" type="hidden" value={lesson.id} />
+      <div className="field"><label htmlFor={`${fieldId}-title`}>Lesson title</label><input defaultValue={lesson.title} id={`${fieldId}-title`} maxLength={160} minLength={3} name="title" required /></div>
+      <div className="field"><label htmlFor={`${fieldId}-summary`}>Short summary</label><input defaultValue={lesson.summary ?? ''} id={`${fieldId}-summary`} maxLength={500} name="summary" /></div>
+      <div className="field"><label htmlFor={`${fieldId}-content`}>Lesson content</label><textarea defaultValue={lesson.content ?? ''} id={`${fieldId}-content`} maxLength={20000} name="content" /></div>
+      <div className="field"><label htmlFor={`${fieldId}-video`}>YouTube video link</label><input defaultValue={lesson.videoUrl ?? ''} id={`${fieldId}-video`} maxLength={500} name="videoUrl" type="url" /></div>
+      <Feedback state={state} />
+      <button className="button button-small" disabled={pending} type="submit">{pending ? 'Saving…' : 'Save changes'}</button>
+    </form>
+    <form
+      action={deleteAction}
+      className="form-shell lesson-delete-form"
+      onSubmit={(event) => {
+        if (!window.confirm('Permanently delete this lesson and its student completion records?')) event.preventDefault()
+      }}
+    >
+      <input name="lessonId" type="hidden" value={lesson.id} />
+      <p className="field-hint">Deleting this lesson also removes its student completion records.</p>
+      <Feedback state={deleteState} />
+      <button className="button button-small lesson-delete-button" disabled={deletePending} type="submit">{deletePending ? 'Deleting…' : 'Delete lesson'}</button>
+    </form>
+  </details>
 }
 
 export function QuestionForm({ chapters }: { chapters: { id: string; label: string }[] }) {

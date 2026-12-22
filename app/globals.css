@@ -354,6 +354,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .manage-card { min-width: 0; }
 .manage-card:first-child { grid-row: span 2; }
 .manage-table { margin-top: 18px; }
+.lesson-edit-details > summary { color: var(--primary); cursor: pointer; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.lesson-delete-form { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 14px; }
+.lesson-delete-button { background: var(--destructive); border-color: var(--destructive); color: #fff; }
 .manage-counts { color: var(--muted-foreground); font-size: 10px; margin: 15px 0 0; }
 .option-input-row { align-items: center; display: flex; gap: 10px; }
 .option-input-row > input { flex: 1; min-width: 0; }

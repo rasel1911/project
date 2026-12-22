@@ -62,6 +62,42 @@ export async function createLessonAction(_state: ActionState, formData: FormData
   return { message: 'Lesson added to the course.' }
 }
 
+export async function updateLessonAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin()
+  const lessonId = String(formData.get('lessonId') ?? '')
+  const title = String(formData.get('title') ?? '').trim()
+  const summary = String(formData.get('summary') ?? '').trim()
+  const content = String(formData.get('content') ?? '').trim()
+  const videoUrl = String(formData.get('videoUrl') ?? '').trim()
+  const videoId = videoUrl ? getYouTubeVideoId(videoUrl) : null
+  if (!/^[0-9a-f-]{36}$/i.test(lessonId) || title.length < 3 || title.length > 160 || summary.length > 500 || content.length > 20_000 || (videoUrl && !videoId)) {
+    return { error: 'Check the lesson details, content length, and YouTube video link.' }
+  }
+  const [lesson] = await db.update(lessons)
+    .set({ title, summary: summary || null, content: content || null, videoUrl: videoId ? `https://www.youtube.com/watch?v=${videoId}` : null })
+    .where(eq(lessons.id, lessonId))
+    .returning({ courseId: lessons.courseId })
+  if (!lesson) return { error: 'That lesson could not be found.' }
+  revalidatePath('/manage')
+  revalidatePath('/courses')
+  revalidatePath(`/courses/${lesson.courseId}`)
+  revalidatePath('/')
+  return { message: 'Lesson updated.' }
+}
+
+export async function deleteLessonAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin()
+  const lessonId = String(formData.get('lessonId') ?? '')
+  if (!/^[0-9a-f-]{36}$/i.test(lessonId)) return { error: 'Choose a valid lesson to delete.' }
+  const [lesson] = await db.delete(lessons).where(eq(lessons.id, lessonId)).returning({ courseId: lessons.courseId })
+  if (!lesson) return { error: 'That lesson could not be found.' }
+  revalidatePath('/manage')
+  revalidatePath('/courses')
+  revalidatePath(`/courses/${lesson.courseId}`)
+  revalidatePath('/')
+  return { message: 'Lesson deleted.' }
+}
+
 export async function createQuestionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireAdmin()
   const chapterId = String(formData.get('chapterId') ?? '')
