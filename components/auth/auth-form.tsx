@@ -9,6 +9,23 @@ import { authClient } from '@/lib/auth/client'
 
 type AuthMode = 'sign-in' | 'sign-up'
 
+const CONNECTION_ERROR = 'We could not connect to EduHSC right now. Please try again.'
+
+// The auth client throws when the server rejects a request, and keeps the raw
+// HTTP status and code on `error.error`. Network failures carry neither.
+function getAuthErrorMessage(error: unknown, mode: AuthMode): string {
+  const details = (error as { error?: { status?: number; code?: string } } | null)?.error
+  const status = details?.status
+  const code = details?.code ?? ''
+
+  if (!status || status >= 500) return CONNECTION_ERROR
+  if (code === 'INVALID_ORIGIN') return 'Sign-in is not enabled for this web address yet. Please contact EduHSC support.'
+  if (status === 429) return 'Too many attempts. Please wait a minute and try again.'
+  if (code.startsWith('USER_ALREADY_EXISTS')) return 'An account with this email already exists. Try signing in instead.'
+  if (mode === 'sign-in' && status === 401) return 'Incorrect email or password.'
+  return 'We could not complete that request. Check your details and try again.'
+}
+
 export function AuthForm({ initialMode = 'sign-in' }: { initialMode?: AuthMode }) {
   const router = useRouter()
   const [mode, setMode] = useState<AuthMode>(initialMode)
@@ -27,13 +44,13 @@ export function AuthForm({ initialMode = 'sign-in' }: { initialMode?: AuthMode }
         ? await authClient.signIn.email({ email, password })
         : await authClient.signUp.email({ email, password, name: String(form.get('name') ?? '').trim() })
       if (result.error) {
-        setError('We could not complete that request. Check your details and try again.')
+        setError(getAuthErrorMessage({ error: result.error }, mode))
         return
       }
       router.replace('/')
       router.refresh()
-    } catch {
-      setError('We could not connect to EduHSC right now. Please try again.')
+    } catch (error) {
+      setError(getAuthErrorMessage(error, mode))
     } finally {
       setPending(false)
     }
