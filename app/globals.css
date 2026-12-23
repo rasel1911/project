@@ -316,6 +316,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .result-breakdown > div { align-items: center; color: var(--primary); display: flex; flex-direction: column; gap: 5px; }
 .result-breakdown strong { color: var(--foreground); font-size: 18px; }
 .result-breakdown span { color: var(--muted-foreground); font-size: 10px; }
+.practice-history { margin-top: 24px; }
+.practice-score { color: var(--muted-foreground); font-size: 11px; white-space: nowrap; }
+.answer-review { margin: 0 auto 30px; max-width: 760px; }
+.answer-review-question { border-top: 1px solid var(--border); padding: 20px 0; }
+.answer-review-question:last-child { padding-bottom: 0; }
+.answer-review-heading { align-items: center; display: flex; justify-content: space-between; }
+.answer-review-heading h3 { font-size: 13px; font-weight: 680; margin: 0; }
+.answer-review-text { font-size: 13px; line-height: 1.65; margin: 10px 0 14px; }
+.answer-status { color: var(--destructive); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.answer-status.correct { color: var(--primary); }
+.answer-review-option { align-items: center; background: var(--background); border: 1px solid var(--border); border-radius: 9px; display: flex; font-size: 12px; justify-content: space-between; gap: 12px; padding: 10px 12px; }
+.answer-review-option small { color: var(--muted-foreground); flex: 0 0 auto; font-size: 10px; }
+.answer-review-option.is-answer { background: color-mix(in srgb, var(--primary) 8%, var(--card)); border-color: var(--primary); }
+.answer-review-option.is-answer small { color: var(--primary); font-weight: 700; }
+.answer-review-option.is-wrong { background: color-mix(in srgb, var(--destructive) 7%, var(--card)); border-color: var(--destructive); }
+.answer-review-option.is-wrong small { color: var(--destructive); font-weight: 700; }
+.answer-note { background: var(--secondary); border-radius: 9px; font-size: 11px; margin-top: 12px; padding: 10px 13px; }
+.answer-note summary { color: var(--primary); cursor: pointer; font-weight: 700; }
+.answer-note > div { color: var(--muted-foreground); line-height: 1.6; padding-top: 7px; }
+.answer-note p { margin: 0; }
+.answer-note p + p { margin-top: 7px; }
+.answer-explanation { background: var(--secondary); border-radius: 9px; color: var(--muted-foreground); font-size: 11px; line-height: 1.6; margin: 13px 0 0; padding: 11px 13px; }
 .attendance-overview { align-items: center; background: var(--foreground); border-radius: 15px; color: var(--background); display: flex; justify-content: space-between; margin-bottom: 20px; padding: 23px 26px; }
 .attendance-rate { display: flex; flex-direction: column; gap: 4px; }
 .attendance-rate strong { font-size: 36px; font-weight: 650; letter-spacing: -.05em; }

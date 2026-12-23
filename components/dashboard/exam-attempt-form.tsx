@@ -26,6 +26,7 @@ export function ExamAttemptForm({ attemptId, expiresAt, questions }: { attemptId
   const router = useRouter()
   const deadline = new Date(expiresAt).getTime()
   const [remaining, setRemaining] = useState(() => Math.max(0, Math.floor((deadline - Date.now()) / 1000)))
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     const updateTimer = () => {
@@ -33,6 +34,7 @@ export function ExamAttemptForm({ attemptId, expiresAt, questions }: { attemptId
       setRemaining(seconds)
       if (seconds === 0 && !submittedRef.current) {
         submittedRef.current = true
+        setIsSubmitting(true)
         formRef.current?.requestSubmit()
       }
     }
@@ -61,7 +63,7 @@ export function ExamAttemptForm({ attemptId, expiresAt, questions }: { attemptId
         </fieldset>
       })}
       {!questions.length && <p className="form-error">This exam has no published questions. Contact your teacher.</p>}
-      <div className="submit-exam-row"><p>Answers are checked after you submit. You can’t change them afterward.</p><button className="button" disabled={!questions.length} onClick={() => { submittedRef.current = true }} type="submit">Submit exam</button></div>
+      <div className="submit-exam-row"><p aria-live="polite">{isSubmitting ? 'Time is up. Submitting your answers…' : 'Answers are checked after you submit. You can’t change them afterward.'}</p><button className="button" disabled={!questions.length || isSubmitting} onClick={() => { submittedRef.current = true; setIsSubmitting(true) }} type="submit">{isSubmitting ? 'Submitting…' : 'Submit exam'}</button></div>
     </div>
   </form>
 }

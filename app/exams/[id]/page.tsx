@@ -16,8 +16,8 @@ export default async function ExamDetailsPage({ params }: { params: Promise<{ id
   if (!profile) redirect('/onboarding')
   if (!exam) notFound()
   const activeAttempt = exam.attempts.find((attempt) => attempt.status === 'in_progress')
-  const lastAttempt = exam.attempts.find((attempt) => attempt.status === 'submitted')
-  const canStart = Boolean(activeAttempt || exam.attempts.filter((attempt) => attempt.status === 'submitted').length < exam.maxAttempts)
+  const lastAttempt = exam.attempts.find((attempt) => attempt.status === 'submitted' || attempt.status === 'expired')
+  const canStart = Boolean(activeAttempt || exam.attempts.filter((attempt) => attempt.status === 'submitted' || attempt.status === 'expired').length < exam.maxAttempts)
   const scheduledInFuture = exam.startsAt && exam.startsAt > new Date()
   const ended = exam.endsAt && exam.endsAt < new Date()
   return (

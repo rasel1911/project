@@ -1,12 +1,14 @@
 'use server'
 
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { db } from '@/lib/db'
-import { attemptQuestions, batches, courses, enrollments, examAttempts, examBatches, examQuestions, exams, lessonProgress, lessons, questionAnswers, questionOptions, questions, studentAnswerSelections, studentAnswerTexts, subjects } from '@/lib/db/schema'
+import { attemptQuestions, batches, chapters, courses, enrollments, examAttempts, examBatches, examQuestions, exams, lessonProgress, lessons, questionAnswers, questionOptions, questions, studentAnswerSelections, studentAnswerTexts, subjects } from '@/lib/db/schema'
 import { getStudentProfile } from '@/lib/data'
+
+const AUTO_SUBMIT_GRACE_MS = 30_000
 
 export async function enrollInCourse(formData: FormData) {
   const user = await requireSignedInUser()
@@ -41,23 +43,98 @@ export async function markLessonComplete(formData: FormData) {
   revalidatePath('/')
 }
 
+export async function createPracticeExam(formData: FormData) {
+  const user = await requireSignedInUser()
+  const profile = await getStudentProfile(user.id)
+  if (!profile) redirect('/onboarding')
+
+  const subjectId = String(formData.get('subjectId') ?? '')
+  const questionCount = Number(formData.get('questionCount'))
+  const durationMinutes = Number(formData.get('durationMinutes'))
+  if (!/^[0-9a-f-]{36}$/i.test(subjectId)
+    || !Number.isInteger(questionCount) || questionCount < 1 || questionCount > 100
+    || !Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 240) {
+    redirect('/exams/practice?error=invalid')
+  }
+
+  const [subject] = await db.select({ id: subjects.id, name: subjects.name }).from(subjects)
+    .where(and(
+      eq(subjects.id, subjectId),
+      inArray(subjects.academicGroup, [profile.academicGroup, 'all']),
+    ))
+    .limit(1)
+  if (!subject) redirect('/exams/practice?error=invalid')
+
+  const examId = await db.transaction(async (tx) => {
+    const selectedQuestions = await tx.select({ id: questions.id, marks: questions.marks })
+      .from(questions)
+      .innerJoin(chapters, eq(questions.chapterId, chapters.id))
+      .innerJoin(questionOptions, eq(questionOptions.questionId, questions.id))
+      .innerJoin(questionAnswers, eq(questionAnswers.questionId, questions.id))
+      .where(and(
+        eq(chapters.subjectId, subject.id),
+        eq(questions.status, 'published'),
+        inArray(questions.questionType, ['single_choice', 'multiple_choice']),
+      ))
+      .groupBy(questions.id, questions.marks)
+      .having(sql`count(distinct ${questionOptions.id}) >= 2 AND count(distinct ${questionAnswers.optionId}) > 0`)
+      .orderBy(sql`random()`)
+      .limit(questionCount)
+    if (selectedQuestions.length !== questionCount) return null
+
+    const [exam] = await tx.insert(exams).values({
+      title: `${subject.name} · ${questionCount}-question practice`,
+      description: 'A randomly selected practice set from your subject question bank.',
+      examType: 'practice',
+      createdBy: user.id,
+      durationMinutes,
+      status: 'published',
+      maxAttempts: 1,
+      allowResume: true,
+      feedbackReleasePolicy: 'after_submit',
+    }).returning({ id: exams.id })
+    if (!exam) return null
+    await tx.insert(examQuestions).values(selectedQuestions.map((question, index) => ({
+      examId: exam.id,
+      questionId: question.id,
+      position: index + 1,
+      marks: question.marks,
+    })))
+    return exam.id
+  })
+
+  if (!examId) redirect('/exams/practice?error=not-enough')
+  revalidatePath('/exams')
+  redirect(`/exams/${examId}`)
+}
+
 export async function startExam(formData: FormData) {
   const user = await requireSignedInUser()
   const profile = await getStudentProfile(user.id)
   if (!profile) redirect('/onboarding')
   const examId = String(formData.get('examId') ?? '')
   if (!/^[0-9a-f-]{36}$/i.test(examId)) redirect('/exams')
-  const batchRows = await db.select({ batchId: enrollments.batchId }).from(enrollments)
-    .where(and(eq(enrollments.studentId, user.id), eq(enrollments.status, 'active')))
-  const batchIds = batchRows.map((row) => row.batchId)
-  if (!batchIds.length) redirect('/exams')
-
-  const [exam] = await db.select().from(exams)
-    .innerJoin(examBatches, eq(exams.id, examBatches.examId))
-    .where(and(eq(exams.id, examId), eq(exams.status, 'published'), inArray(examBatches.batchId, batchIds)))
+  const [ownPracticeExam] = await db.select().from(exams)
+    .where(and(
+      eq(exams.id, examId),
+      eq(exams.createdBy, user.id),
+      eq(exams.examType, 'practice'),
+      eq(exams.status, 'published'),
+    ))
     .limit(1)
-  if (!exam) redirect('/exams')
-  const examRecord = exam.exams
+  let examRecord = ownPracticeExam
+  if (!examRecord) {
+    const batchRows = await db.select({ batchId: enrollments.batchId }).from(enrollments)
+      .where(and(eq(enrollments.studentId, user.id), eq(enrollments.status, 'active')))
+    const batchIds = batchRows.map((row) => row.batchId)
+    if (!batchIds.length) redirect('/exams')
+    const [assignedExam] = await db.select({ exams }).from(exams)
+      .innerJoin(examBatches, eq(exams.id, examBatches.examId))
+      .where(and(eq(exams.id, examId), eq(exams.status, 'published'), inArray(examBatches.batchId, batchIds)))
+      .limit(1)
+    if (!assignedExam) redirect('/exams')
+    examRecord = assignedExam.exams
+  }
   const now = new Date()
   if (examRecord.startsAt && examRecord.startsAt > now) redirect('/exams')
   if (examRecord.endsAt && examRecord.endsAt < now) redirect('/exams')
@@ -108,7 +185,7 @@ export async function startExam(formData: FormData) {
         .from(questionOptions)
         .where(inArray(questionOptions.questionId, questionIds))
         .orderBy(questionOptions.questionId, questionOptions.optionOrder),
-      tx.select({ questionId: questionAnswers.questionId, optionId: questionAnswers.optionId })
+      tx.select({ questionId: questionAnswers.questionId, optionId: questionAnswers.optionId, answerNote: questionAnswers.answerNote })
         .from(questionAnswers)
         .where(inArray(questionAnswers.questionId, questionIds)),
     ])
@@ -120,10 +197,16 @@ export async function startExam(formData: FormData) {
       optionsByQuestion.set(option.questionId, options)
     }
     const answersByQuestion = new Map<string, string[]>()
+    const answerNotesByQuestion = new Map<string, string[]>()
     for (const answer of answerRows) {
       const answers = answersByQuestion.get(answer.questionId) ?? []
       answers.push(answer.optionId)
       answersByQuestion.set(answer.questionId, answers)
+      if (answer.answerNote?.trim()) {
+        const notes = answerNotesByQuestion.get(answer.questionId) ?? []
+        notes.push(answer.answerNote.trim())
+        answerNotesByQuestion.set(answer.questionId, notes)
+      }
     }
     const snapshots = examQuestionRows.flatMap((item, index) => {
       const question = questionsById.get(item.questionId)
@@ -132,7 +215,13 @@ export async function startExam(formData: FormData) {
         attemptId: attempt.id,
         questionId: question.id,
         position: index + 1,
-        questionSnapshot: { text: question.text, type: question.type, difficulty: question.difficulty, explanation: question.explanation },
+        questionSnapshot: {
+          text: question.text,
+          type: question.type,
+          difficulty: question.difficulty,
+          explanation: question.explanation,
+          answerNotes: [...new Set(answerNotesByQuestion.get(question.id) ?? [])],
+        },
         optionsSnapshot: optionsByQuestion.get(question.id) ?? [],
         correctOptionIds: answersByQuestion.get(question.id) ?? [],
         marks: item.marks,
@@ -148,7 +237,7 @@ export async function startExam(formData: FormData) {
 }
 
 type OptionSnapshot = { id: string; text: string; order: number }
-type QuestionSnapshot = { text: string; type: 'single_choice' | 'multiple_choice' | 'cq'; difficulty: string; explanation: string | null }
+type QuestionSnapshot = { text: string; type: 'single_choice' | 'multiple_choice' | 'cq'; difficulty: string; explanation: string | null; answerNotes?: string[] }
 
 export async function submitExam(formData: FormData) {
   const user = await requireSignedInUser()
@@ -161,7 +250,7 @@ export async function submitExam(formData: FormData) {
       .for('update')
       .limit(1)
     if (!attempt || attempt.status !== 'in_progress') return
-    if (attempt.expiresAt.getTime() <= Date.now()) {
+    if (Date.now() > attempt.expiresAt.getTime() + AUTO_SUBMIT_GRACE_MS) {
       await tx.update(examAttempts).set({ status: 'expired' }).where(eq(examAttempts.id, attemptId))
       return
     }

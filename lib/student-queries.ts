@@ -1,10 +1,11 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import {
   announcements,
   attemptQuestions,
   batches,
+  chapters,
   courses,
   enrollments,
   examAttempts,
@@ -13,6 +14,10 @@ import {
   exams,
   lessonProgress,
   lessons,
+  questionAnswers,
+  questionOptions,
+  questions,
+  studentAnswerSelections,
   studentProfiles,
   subjects,
 } from '@/lib/db/schema'
@@ -77,7 +82,79 @@ export async function getExamCatalogForStudent(userId: string) {
   })
 }
 
+export async function getPracticeSubjectsForStudent(academicGroup: string) {
+  const [subjectRows, eligibleQuestions] = await Promise.all([
+    db.select({ id: subjects.id, name: subjects.name }).from(subjects)
+      .where(or(eq(subjects.academicGroup, academicGroup), eq(subjects.academicGroup, 'all')))
+      .orderBy(subjects.name),
+    db.select({ subjectId: chapters.subjectId, questionId: questions.id })
+      .from(questions)
+      .innerJoin(chapters, eq(questions.chapterId, chapters.id))
+      .innerJoin(questionOptions, eq(questionOptions.questionId, questions.id))
+      .innerJoin(questionAnswers, eq(questionAnswers.questionId, questions.id))
+      .where(and(
+        eq(questions.status, 'published'),
+        inArray(questions.questionType, ['single_choice', 'multiple_choice']),
+      ))
+      .groupBy(chapters.subjectId, questions.id)
+      .having(sql`count(distinct ${questionOptions.id}) >= 2 AND count(distinct ${questionAnswers.optionId}) > 0`),
+  ])
+  const counts = new Map<string, number>()
+  for (const question of eligibleQuestions) counts.set(question.subjectId, (counts.get(question.subjectId) ?? 0) + 1)
+  return subjectRows
+    .map((subject) => ({ ...subject, questionCount: counts.get(subject.id) ?? 0 }))
+    .filter((subject) => subject.questionCount > 0)
+}
+
+export async function getPracticeHistoryForStudent(userId: string) {
+  return db.select({
+    attemptId: examAttempts.id,
+    title: exams.title,
+    status: examAttempts.status,
+    startedAt: examAttempts.startedAt,
+    totalMarks: examAttempts.totalMarks,
+    correctCount: examAttempts.correctCount,
+  }).from(examAttempts)
+    .innerJoin(exams, eq(examAttempts.examId, exams.id))
+    .where(and(
+      eq(examAttempts.studentId, userId),
+      eq(exams.createdBy, userId),
+      eq(exams.examType, 'practice'),
+    ))
+    .orderBy(desc(examAttempts.startedAt))
+    .limit(30)
+}
+
 export async function getExamDetailsForStudent(userId: string, examId: string) {
+  const [practiceExam] = await db.select({
+    id: exams.id,
+    title: exams.title,
+    description: exams.description,
+    durationMinutes: exams.durationMinutes,
+    startsAt: exams.startsAt,
+    endsAt: exams.endsAt,
+    examType: exams.examType,
+    maxAttempts: exams.maxAttempts,
+    allowResume: exams.allowResume,
+    feedbackReleasePolicy: exams.feedbackReleasePolicy,
+  }).from(exams)
+    .where(and(
+      eq(exams.id, examId),
+      eq(exams.createdBy, userId),
+      eq(exams.examType, 'practice'),
+      eq(exams.status, 'published'),
+    ))
+    .limit(1)
+  if (practiceExam) {
+    const [questionRows, ownAttempts] = await Promise.all([
+      db.select({ questionId: examQuestions.questionId }).from(examQuestions).where(eq(examQuestions.examId, examId)),
+      db.select({ id: examAttempts.id, status: examAttempts.status, attemptNumber: examAttempts.attemptNumber, totalMarks: examAttempts.totalMarks })
+        .from(examAttempts).where(and(eq(examAttempts.studentId, userId), eq(examAttempts.examId, examId)))
+        .orderBy(desc(examAttempts.startedAt)),
+    ])
+    return { ...practiceExam, batchName: 'Personal practice', batchId: '', questionCount: questionRows.length, attempts: ownAttempts, latestAttemptId: ownAttempts[0]?.id ?? null }
+  }
+
   const enrollmentRows = await db.select({ batchId: enrollments.batchId }).from(enrollments)
     .where(and(eq(enrollments.studentId, userId), eq(enrollments.status, 'active')))
   const batchIds = enrollmentRows.map((row) => row.batchId)
@@ -108,6 +185,7 @@ export async function getExamDetailsForStudent(userId: string, examId: string) {
     .limit(1)
   const ownAttempts = await db.select({ id: examAttempts.id, status: examAttempts.status, attemptNumber: examAttempts.attemptNumber, totalMarks: examAttempts.totalMarks })
     .from(examAttempts).where(and(eq(examAttempts.studentId, userId), eq(examAttempts.examId, examId)))
+    .orderBy(desc(examAttempts.startedAt))
   return { ...exam, questionCount: questionRows.length, attempts: ownAttempts, latestAttemptId: attempts?.all ?? null }
 }
 
@@ -149,7 +227,49 @@ export async function getExamResultForStudent(userId: string, attemptId: string)
     .where(and(eq(examAttempts.id, attemptId), eq(examAttempts.studentId, userId)))
     .limit(1)
   if (!result || !['submitted', 'expired'].includes(result.status)) return null
-  return result
+  if (result.status !== 'submitted' || result.feedbackPolicy !== 'after_submit') return { ...result, questions: [] }
+
+  const items = await db.select().from(attemptQuestions)
+    .where(eq(attemptQuestions.attemptId, attemptId))
+    .orderBy(attemptQuestions.position)
+  const selectedRows = items.length
+    ? await db.select().from(studentAnswerSelections)
+      .where(inArray(studentAnswerSelections.attemptQuestionId, items.map((item) => item.id)))
+    : []
+  const answerNoteRows = items.length
+    ? await db.select({
+      questionId: questionAnswers.questionId,
+      optionId: questionAnswers.optionId,
+      answerNote: questionAnswers.answerNote,
+    }).from(questionAnswers)
+      .where(inArray(questionAnswers.questionId, items.map((item) => item.questionId)))
+    : []
+  const selectedByQuestion = new Map<string, string[]>()
+  for (const selection of selectedRows) {
+    const selected = selectedByQuestion.get(selection.attemptQuestionId) ?? []
+    selected.push(selection.optionId)
+    selectedByQuestion.set(selection.attemptQuestionId, selected)
+  }
+  return {
+    ...result,
+    questions: items.map((item) => {
+      const snapshot = item.questionSnapshot as { answerNotes?: string[]; [key: string]: unknown }
+      const fallbackNotes = answerNoteRows.flatMap((answer) => {
+        const note = answer.answerNote?.trim()
+        return answer.questionId === item.questionId && item.correctOptionIds.includes(answer.optionId) && note ? [note] : []
+      })
+      const answerNotes = snapshot.answerNotes ?? [...new Set(fallbackNotes)]
+      return {
+        id: item.id,
+        position: item.position,
+        marks: item.marks,
+        questionSnapshot: { ...snapshot, answerNotes },
+        optionsSnapshot: item.optionsSnapshot,
+        correctOptionIds: item.correctOptionIds,
+        selectedOptionIds: selectedByQuestion.get(item.id) ?? [],
+      }
+    }),
+  }
 }
 
 export async function getAnnouncementsForStudent(userId: string) {
