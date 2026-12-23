@@ -207,8 +207,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .option-choice { align-items: flex-start; background: var(--card); border: 1px solid var(--border); border-radius: 9px; cursor: pointer; display: flex; font-size: 12px; gap: 10px; line-height: 1.55; padding: 11px 13px; }
 .option-choice:has(input:checked) { background: var(--secondary); border-color: var(--primary); }
 .option-choice input { accent-color: var(--primary); margin-top: 3px; }
-.exam-toolbar { align-items: center; background: var(--foreground); border-radius: 13px; color: var(--background); display: flex; justify-content: space-between; margin-bottom: 16px; padding: 14px 18px; }
-.timer { color: var(--accent); font-family: var(--font-geist-mono), monospace; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.exam-toolbar { align-items: center; backdrop-filter: blur(12px); background: color-mix(in srgb, var(--card) 94%, transparent); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 10%, transparent); color: var(--foreground); display: flex; justify-content: space-between; margin-bottom: 16px; padding: 11px 15px; position: sticky; top: 12px; z-index: 20; }
+.exam-toolbar-info { align-items: center; display: flex; gap: 10px; min-width: 0; }
+.exam-toolbar-icon { align-items: center; background: var(--secondary); border-radius: 10px; color: var(--primary); display: inline-flex; height: 36px; justify-content: center; width: 36px; }
+.exam-toolbar-copy { display: flex; flex-direction: column; gap: 1px; }
+.exam-toolbar-copy strong { font-size: 12px; font-weight: 700; }
+.exam-toolbar-copy small { color: var(--muted-foreground); font-size: 10px; }
+.timer { align-items: center; background: var(--secondary); border: 1px solid color-mix(in srgb, var(--primary) 20%, var(--border)); border-radius: 11px; color: var(--primary); display: inline-flex; flex: 0 0 auto; gap: 8px; padding: 7px 11px; }
+.timer-label { color: var(--muted-foreground); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.timer strong { font-family: var(--font-geist-mono), monospace; font-size: 17px; font-variant-numeric: tabular-nums; font-weight: 750; min-width: 54px; }
+.timer.timer-warning { background: color-mix(in srgb, var(--destructive) 9%, var(--card)); border-color: color-mix(in srgb, var(--destructive) 35%, var(--border)); color: var(--destructive); }
+.timer.timer-warning .timer-label { color: var(--destructive); }
 @media (max-width: 940px) {
   .app-frame { grid-template-columns: 212px minmax(0,1fr); }
   .sidebar { padding-left: 12px; padding-right: 12px; }
@@ -411,6 +420,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .submit-exam-row .button { width: 100%; }
   .lesson-card { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; }
   .course-row { padding: 11px; }
+ .exam-toolbar { top: 8px; }
+ .timer { gap: 6px; padding: 6px 9px; }
+ .timer strong { font-size: 15px; }
+}
+
+@media (max-width: 420px) {
+ .timer-label { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

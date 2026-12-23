@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { Clock3, FileQuestion } from 'lucide-react'
 import { submitExam } from '@/app/actions/learning'
 
 type AttemptQuestion = {
@@ -33,8 +34,6 @@ export function ExamAttemptForm({ attemptId, expiresAt, questions }: { attemptId
       const seconds = Math.max(0, Math.floor((deadline - Date.now()) / 1000))
       setRemaining(seconds)
       if (seconds === 0 && !submittedRef.current) {
-        submittedRef.current = true
-        setIsSubmitting(true)
         formRef.current?.requestSubmit()
       }
     }
@@ -49,9 +48,21 @@ export function ExamAttemptForm({ attemptId, expiresAt, questions }: { attemptId
     return () => window.removeEventListener('pageshow', handlePageShow)
   }, [router])
 
-  return <form action={submitExam} className="attempt-form" ref={formRef}>
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    if (submittedRef.current) {
+      event.preventDefault()
+      return
+    }
+    submittedRef.current = true
+    setIsSubmitting(true)
+  }
+
+  return <form action={submitExam} className="attempt-form" onSubmit={handleSubmit} ref={formRef}>
     <input name="attemptId" type="hidden" value={attemptId} />
-    <div className="exam-toolbar"><span>Timed attempt · {questions.length} questions</span><span aria-label={`${Math.floor(remaining / 60)} minutes ${remaining % 60} seconds remaining`} className="timer" role="timer">{formatTime(remaining)}</span></div>
+    <div className="exam-toolbar">
+      <div className="exam-toolbar-info"><span className="exam-toolbar-icon"><FileQuestion aria-hidden="true" size={18} /></span><span className="exam-toolbar-copy"><strong>Exam in progress</strong><small>{questions.length} questions</small></span></div>
+      <span aria-label={`${Math.floor(remaining / 60)} minutes ${remaining % 60} seconds remaining`} className={`timer${remaining <= 60 ? ' timer-warning' : ''}`} role="timer"><Clock3 aria-hidden="true" size={17} /><span className="timer-label">Time left</span><strong>{formatTime(remaining)}</strong></span>
+    </div>
     <div className="panel">
       {questions.map((question) => {
         const snapshot = question.questionSnapshot as QuestionSnapshot
@@ -63,7 +74,7 @@ export function ExamAttemptForm({ attemptId, expiresAt, questions }: { attemptId
         </fieldset>
       })}
       {!questions.length && <p className="form-error">This exam has no published questions. Contact your teacher.</p>}
-      <div className="submit-exam-row"><p aria-live="polite">{isSubmitting ? 'Time is up. Submitting your answers…' : 'Answers are checked after you submit. You can’t change them afterward.'}</p><button className="button" disabled={!questions.length || isSubmitting} onClick={() => { submittedRef.current = true; setIsSubmitting(true) }} type="submit">{isSubmitting ? 'Submitting…' : 'Submit exam'}</button></div>
+      <div className="submit-exam-row"><p aria-live="polite">{isSubmitting ? 'Submitting your answers…' : 'Answers are checked after you submit. You can’t change them afterward.'}</p><button className="button" disabled={!questions.length || isSubmitting} type="submit">{isSubmitting ? 'Submitting…' : 'Submit exam'}</button></div>
     </div>
   </form>
 }
