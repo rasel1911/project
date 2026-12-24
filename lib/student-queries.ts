@@ -140,6 +140,41 @@ export async function getPracticeHistoryForStudent(userId: string) {
     .limit(30)
 }
 
+export async function getRecentExamResultsForStudent(userId: string) {
+  const results = await db.select({
+    attemptId: examAttempts.id,
+    examId: examAttempts.examId,
+    title: exams.title,
+    startedAt: examAttempts.startedAt,
+    submittedAt: examAttempts.submittedAt,
+    totalMarks: examAttempts.totalMarks,
+    correctCount: examAttempts.correctCount,
+    incorrectCount: examAttempts.incorrectCount,
+    unansweredCount: examAttempts.unansweredCount,
+  }).from(examAttempts)
+    .innerJoin(exams, eq(examAttempts.examId, exams.id))
+    .where(and(
+      eq(examAttempts.studentId, userId),
+      eq(examAttempts.status, 'submitted'),
+    ))
+    .orderBy(sql`${examAttempts.submittedAt} DESC NULLS LAST`, desc(examAttempts.startedAt))
+    .limit(5)
+  if (!results.length) return []
+
+  const examTotals = await db.select({
+    examId: examQuestions.examId,
+    maxMarks: sql<number>`coalesce(sum(${examQuestions.marks}), 0)::float8`,
+  }).from(examQuestions)
+    .where(inArray(examQuestions.examId, [...new Set(results.map((result) => result.examId))]))
+    .groupBy(examQuestions.examId)
+  const maxMarksByExam = new Map(examTotals.map((exam) => [exam.examId, exam.maxMarks]))
+
+  return results.map(({ examId, ...result }) => ({
+    ...result,
+    maxMarks: maxMarksByExam.get(examId) ?? 0,
+  }))
+}
+
 export async function getExamDetailsForStudent(userId: string, examId: string) {
   const [practiceExam] = await db.select({
     id: exams.id,
