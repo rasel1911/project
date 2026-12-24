@@ -33,6 +33,13 @@ export const studentProfiles = pgTable('student_profiles', {
   updatedAt: updatedAt(),
 })
 
+export const siteActivityDaily = pgTable('site_activity_daily', {
+  userId: uuid('user_id').notNull().references(() => authUsers.id, { onDelete: 'cascade' }),
+  activityDate: date('activity_date').notNull(),
+  activeSeconds: integer('active_seconds').notNull().default(0),
+  updatedAt: updatedAt(),
+}, (t) => [primaryKey({ columns: [t.userId, t.activityDate] })])
+
 export const teacherProfiles = pgTable('teacher_profiles', {
   userId: uuid('user_id').primaryKey().references(() => authUsers.id, { onDelete: 'cascade' }),
   bio: text('bio'),

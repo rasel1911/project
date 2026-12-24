@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import {
   announcements,
@@ -18,9 +18,24 @@ import {
   questionOptions,
   questions,
   studentAnswerSelections,
+  siteActivityDaily,
   studentProfiles,
   subjects,
 } from '@/lib/db/schema'
+
+export async function getSiteActivityForStudent(userId: string) {
+  const today = new Date()
+  const startDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 364))
+    .toISOString()
+    .slice(0, 10)
+
+  return db.select({
+    activityDate: siteActivityDaily.activityDate,
+    activeSeconds: siteActivityDaily.activeSeconds,
+  }).from(siteActivityDaily)
+    .where(and(eq(siteActivityDaily.userId, userId), gte(siteActivityDaily.activityDate, startDate)))
+    .orderBy(siteActivityDaily.activityDate)
+}
 
 export async function getCourseDetailsForStudent(userId: string, courseId: string) {
   const [course] = await db.select({

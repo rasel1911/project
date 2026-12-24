@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { DashboardFooter } from '@/components/layout/footer'
 import { DashboardHeader } from '@/components/layout/header'
 import { DashboardMobileNavbar, DashboardNavbar } from '@/components/layout/navbar'
+import { SiteActivityTracker } from '@/components/layout/site-activity-tracker'
 import { getSignedInUser } from '@/lib/auth/session'
 import { getStudentProfile } from '@/lib/data'
 import './globals.css'
@@ -38,6 +39,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className={`${geist.variable} ${geistMono.variable} font-sans antialiased`}>
         {user && profile ? (
           <div className="app-frame">
+            <SiteActivityTracker />
             <DashboardNavbar user={user} studentCode={profile.studentCode} />
             <div className="main-pane">
               <DashboardHeader name={user.name} />

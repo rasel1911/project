@@ -19,6 +19,7 @@ export {
   questions,
   studentAnswerSelections,
   studentAnswerTexts,
+  siteActivityDaily,
   studentProfiles,
   subjects,
   teacherProfiles,
