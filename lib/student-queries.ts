@@ -1,8 +1,9 @@
 import 'server-only'
-import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import {
   announcements,
+  authUsers,
   attemptQuestions,
   batches,
   chapters,
@@ -173,6 +174,46 @@ export async function getRecentExamResultsForStudent(userId: string) {
     ...result,
     maxMarks: maxMarksByExam.get(examId) ?? 0,
   }))
+}
+
+export async function getStudentLeaderboard() {
+  const attemptScores = db.select({
+    studentId: examAttempts.studentId,
+    percentage: sql<number>`LEAST(100::numeric, GREATEST(0::numeric, ${examAttempts.totalMarks} / NULLIF(SUM(${examQuestions.marks}), 0) * 100))::float8`.as('percentage'),
+  }).from(examAttempts)
+    .innerJoin(examQuestions, eq(examQuestions.examId, examAttempts.examId))
+    .where(and(
+      eq(examAttempts.status, 'submitted'),
+      isNotNull(examAttempts.totalMarks),
+    ))
+    .groupBy(examAttempts.id, examAttempts.studentId, examAttempts.totalMarks)
+    .having(sql`SUM(${examQuestions.marks}) > 0`)
+    .as('attempt_scores')
+
+  return db.select({
+    userId: studentProfiles.userId,
+    name: authUsers.name,
+    averagePercentage: sql<number>`AVG(${attemptScores.percentage})::float8`,
+    examCount: sql<number>`COUNT(*)::int`,
+  }).from(attemptScores)
+    .innerJoin(studentProfiles, eq(studentProfiles.userId, attemptScores.studentId))
+    .innerJoin(authUsers, eq(authUsers.id, studentProfiles.userId))
+    .groupBy(studentProfiles.userId, authUsers.name)
+    .orderBy(desc(sql`AVG(${attemptScores.percentage})`), asc(authUsers.name))
+}
+
+export async function getStudentPublicProfile(userId: string) {
+  const [student] = await db.select({
+    name: authUsers.name,
+    college: studentProfiles.college,
+    hscYear: studentProfiles.hscYear,
+    academicGroup: studentProfiles.academicGroup,
+  })
+    .from(studentProfiles)
+    .innerJoin(authUsers, eq(authUsers.id, studentProfiles.userId))
+    .where(eq(studentProfiles.userId, userId))
+    .limit(1)
+  return student ?? null
 }
 
 export async function getExamDetailsForStudent(userId: string, examId: string) {
