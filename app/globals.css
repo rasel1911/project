@@ -472,6 +472,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .option-input-row { align-items: center; display: flex; gap: 10px; }
 .option-input-row > input { flex: 1; min-width: 0; }
 .mcq-page { max-width: 1180px; }
+.course-library { max-width: 1180px; }
+.course-hero { margin-bottom: 38px; }
+.course-catalog { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: clamp(18px, 3vw, 27px); }
+.course-topic-catalog { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: clamp(18px, 3vw, 27px); }
+.course-catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.course-catalog .mcq-subject-group:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .mcq-hero { align-items: center; background: radial-gradient(ellipse at 92% 10%, color-mix(in srgb, var(--accent) 25%, transparent), transparent 34%), var(--foreground); border-radius: 22px; color: var(--background); display: flex; gap: 30px; justify-content: space-between; margin-bottom: 38px; min-height: 240px; overflow: hidden; padding: clamp(26px, 5vw, 52px); position: relative; }
 .mcq-hero::after { border: 1px solid color-mix(in srgb, var(--background) 12%, transparent); border-radius: 50%; content: ''; height: 330px; position: absolute; right: 12%; top: -190px; width: 330px; }
 .mcq-hero-copy { max-width: 610px; position: relative; z-index: 1; }
