@@ -1,6 +1,6 @@
 'use server'
 
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { randomUUID } from 'node:crypto'
 import { requireAdmin } from '@/lib/auth/session'
@@ -9,28 +9,62 @@ import { announcements, attendance, authUsers, batches, chapters, classSessions,
 import { getYouTubeVideoId } from '@/lib/youtube'
 
 export type ActionState = { message?: string; error?: string }
-const groups = ['science', 'business', 'humanities'] as const
+const groups = ['science', 'business', 'humanities', 'all'] as const
 const questionClasses = ['ssc', 'hsc', 'admission'] as const
+const courseSubjects: Record<string, { name: string; code: string }> = {
+  Physics: { name: 'Physics', code: 'PHY' },
+  Chemistry: { name: 'Chemistry', code: 'CHEM' },
+  Mathematics: { name: 'Mathematics', code: 'MATH' },
+  Biology: { name: 'Biology', code: 'BIO' },
+  Bangla: { name: 'Bangla', code: 'BAN' },
+  English: { name: 'English', code: 'ENG' },
+  ICT: { name: 'ICT', code: 'ICT' },
+}
 
 export async function createCourseAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireAdmin()
-  const subjectName = String(formData.get('subjectName') ?? '').trim()
-  const subjectCode = String(formData.get('subjectCode') ?? '').trim().toUpperCase()
+  const selectedSubject = String(formData.get('subjectName') ?? '').trim()
+  const otherSubjectName = String(formData.get('otherSubjectName') ?? '').trim()
+  const subjectName = selectedSubject === 'Other' ? otherSubjectName : (courseSubjects[selectedSubject]?.name ?? '')
+  const academicClass = String(formData.get('academicClass') ?? '')
+  const topicName = String(formData.get('topicName') ?? '').trim()
   const academicGroup = String(formData.get('academicGroup') ?? '')
   const title = String(formData.get('title') ?? '').trim()
   const description = String(formData.get('description') ?? '').trim()
   const batchName = String(formData.get('batchName') ?? '').trim()
-  if (subjectName.length < 2 || subjectName.length > 100 || !/^[A-Z0-9_-]{2,16}$/.test(subjectCode)) return { error: 'Enter a subject name and a short code using letters or numbers.' }
+  if (!subjectName || subjectName.length < 2 || subjectName.length > 100) return { error: 'Choose a subject or enter an other subject name.' }
+  if (!questionClasses.includes(academicClass as (typeof questionClasses)[number])) return { error: 'Choose a class.' }
+  if (topicName.length < 2 || topicName.length > 120) return { error: 'Enter a topic name.' }
+  const subjectCode = selectedSubject === 'Other'
+    ? subjectName.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 16)
+    : courseSubjects[selectedSubject].code
+  if (!/^[A-Z0-9_-]{2,16}$/.test(subjectCode)) return { error: 'Enter a valid subject name.' }
   if (!groups.includes(academicGroup as (typeof groups)[number])) return { error: 'Choose a study group.' }
   if (title.length < 3 || title.length > 120 || batchName.length < 2 || batchName.length > 80) return { error: 'Check the course and class names.' }
   if (description.length > 1000) return { error: 'Keep the course description under 1,000 characters.' }
 
   try {
     await db.transaction(async (tx) => {
-      const [subject] = await tx.insert(subjects).values({ name: subjectName, code: subjectCode, academicGroup, createdBy: user.id }).returning({ id: subjects.id })
+      let [subject] = await tx.select({ id: subjects.id }).from(subjects).where(eq(subjects.name, subjectName)).limit(1)
+      if (!subject) {
+        ;[subject] = await tx.insert(subjects).values({ name: subjectName, code: subjectCode, academicGroup, createdBy: user.id }).returning({ id: subjects.id })
+      }
       if (!subject) throw new Error('Could not create the subject.')
-      const [chapter] = await tx.insert(chapters).values({ subjectId: subject.id, name: 'General', chapterNumber: 1 }).returning({ id: chapters.id })
-      const [course] = await tx.insert(courses).values({ title, description: description || null, subjectId: subject.id, createdBy: user.id, status: 'published' }).returning({ id: courses.id })
+
+      let [chapter] = await tx.select({ id: chapters.id }).from(chapters).where(and(eq(chapters.subjectId, subject.id), eq(chapters.name, topicName))).limit(1)
+      if (!chapter) {
+        const [lastChapter] = await tx.select({ chapterNumber: chapters.chapterNumber }).from(chapters).where(eq(chapters.subjectId, subject.id)).orderBy(desc(chapters.chapterNumber)).limit(1)
+        ;[chapter] = await tx.insert(chapters).values({ subjectId: subject.id, name: topicName, chapterNumber: (lastChapter?.chapterNumber ?? 0) + 1 }).returning({ id: chapters.id })
+      }
+      const [course] = await tx.insert(courses).values({
+        title,
+        description: description || null,
+        subjectId: subject.id,
+        academicClass,
+        topicName,
+        createdBy: user.id,
+        status: 'published',
+      }).returning({ id: courses.id })
       if (!course || !chapter) throw new Error('Could not create the course.')
       await tx.insert(batches).values({ courseId: course.id, name: batchName, status: 'active' })
     })

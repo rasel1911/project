@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useId } from 'react'
+import { useActionState, useId, useState } from 'react'
 import { createAnnouncementAction, createClassSessionAction, createCourseAction, createExamAction, createLessonAction, createQuestionAction, deleteLessonAction, deleteQuestionAction, importQuestionsJsonAction, recordAttendanceAction, updateLessonAction, updateQuestionAction, type ActionState } from '@/app/actions/management'
 
 const initialState: ActionState = {}
@@ -12,10 +12,13 @@ function Feedback({ state }: { state: ActionState }) {
 
 export function CourseForm() {
   const [state, action, pending] = useActionState(createCourseAction, initialState)
+  const [subject, setSubject] = useState('Physics')
   return <form action={action} className="form-shell">
-    <div className="field"><label htmlFor="subjectName">Subject</label><input id="subjectName" maxLength={100} minLength={2} name="subjectName" placeholder="Physics" required /></div>
-    <div className="field"><label htmlFor="subjectCode">Subject code</label><input id="subjectCode" maxLength={16} minLength={2} name="subjectCode" placeholder="PHY-01" required /></div>
-    <div className="field"><label htmlFor="academicGroup">HSC group</label><select defaultValue="science" id="academicGroup" name="academicGroup"><option value="science">Science</option><option value="business">Business studies</option><option value="humanities">Humanities</option></select></div>
+    <div className="field"><label htmlFor="academicClass">Class</label><select defaultValue="hsc" id="academicClass" name="academicClass" required><option value="ssc">SSC</option><option value="hsc">HSC</option><option value="admission">Admission</option></select></div>
+    <div className="field"><label htmlFor="subjectName">Subject</label><select id="subjectName" name="subjectName" required value={subject} onChange={(event) => setSubject(event.target.value)}><option value="Physics">Physics</option><option value="Chemistry">Chemistry</option><option value="Mathematics">Mathematics</option><option value="Biology">Biology</option><option value="Bangla">Bangla</option><option value="English">English</option><option value="ICT">ICT</option><option value="Other">Other</option></select></div>
+    {subject === 'Other' && <div className="field"><label htmlFor="otherSubjectName">Other subject name</label><input id="otherSubjectName" maxLength={100} minLength={2} name="otherSubjectName" placeholder="General Knowledge" required /></div>}
+    <div className="field"><label htmlFor="topicName">Topic</label><input id="topicName" maxLength={120} minLength={2} name="topicName" placeholder="Vectors and their applications" required /></div>
+    <div className="field"><label htmlFor="academicGroup">Study group</label><select defaultValue="science" id="academicGroup" name="academicGroup"><option value="science">Science</option><option value="business">Business studies</option><option value="humanities">Humanities</option><option value="all">All groups</option></select></div>
     <div className="field"><label htmlFor="title">Course title</label><input id="title" maxLength={120} minLength={3} name="title" placeholder="HSC Physics · First Paper" required /></div>
     <div className="field"><label htmlFor="description">Description</label><textarea id="description" maxLength={1000} name="description" placeholder="What students will learn" /></div>
     <div className="field"><label htmlFor="batchName">First class</label><input id="batchName" maxLength={80} minLength={2} name="batchName" placeholder="HSC 2027 · Morning" required /></div>

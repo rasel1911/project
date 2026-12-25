@@ -119,6 +119,8 @@ export async function getCourseCatalog(userId: string) {
     description: courses.description,
     subjectName: subjects.name,
     subjectGroup: subjects.academicGroup,
+    academicClass: courses.academicClass,
+    topicName: courses.topicName,
     batchId: batches.id,
     batchName: batches.name,
     teacherId: batches.teacherId,

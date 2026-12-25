@@ -71,6 +71,8 @@ export const courses = pgTable('courses', {
   title: text('title').notNull(),
   description: text('description'),
   subjectId: uuid('subject_id').notNull().references(() => subjects.id),
+  academicClass: text('class'),
+  topicName: text('topic_name'),
   academicYearId: uuid('academic_year_id'), // add .references() once an academic_years table exists
   createdBy: uuid('created_by').references(() => authUsers.id, { onDelete: 'set null' }),
   status: text('status').notNull().default('draft'),

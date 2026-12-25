@@ -26,8 +26,8 @@ export default async function CoursesPage() {
           <div className="catalog-symbol"><GraduationCap aria-hidden="true" size={20} /></div>
           <span className="pill">{course.subjectName}</span>
           <h2>{course.title}</h2>
-          <p>{course.description || `A focused ${course.subjectName} course for your HSC group.`}</p>
-          <div className="catalog-footer"><span className="course-meta">{batch.batchName}</span>{isEnrolled ? <Link className="button button-small" href={`/courses/${course.courseId}`}>Open course <ArrowRight aria-hidden="true" size={14} /></Link> : <form action={enrollInCourse}><input name="batchId" type="hidden" value={batch.batchId} /><button className="button button-small" type="submit"><BookOpen aria-hidden="true" size={14} /> Join class</button></form>}</div>
+          <p>{course.description || `A focused ${course.subjectName} course for ${course.academicClass?.toUpperCase() ?? 'students'}.`}</p>
+          <div className="catalog-footer"><span className="course-meta">{course.academicClass?.toUpperCase()} · {course.topicName ?? batch.batchName}</span>{isEnrolled ? <Link className="button button-small" href={`/courses/${course.courseId}`}>Open course <ArrowRight aria-hidden="true" size={14} /></Link> : <form action={enrollInCourse}><input name="batchId" type="hidden" value={batch.batchId} /><button className="button button-small" type="submit"><BookOpen aria-hidden="true" size={14} /> Join class</button></form>}</div>
           {isEnrolled && <span className="enrolled-note"><CheckCircle2 aria-hidden="true" size={13} /> You’re enrolled</span>}
         </article>
       })}</div> : <div className="empty-state catalog-empty"><BookOpen aria-hidden="true" size={24} /><strong>No courses for this group just yet</strong><span>New classes will appear here as they are published by your teachers.</span><Link className="panel-link" href="/">Back to overview</Link></div>}
