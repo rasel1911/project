@@ -1,7 +1,8 @@
 import {
-  pgSchema, pgTable, uuid, text, smallint, integer, boolean, timestamp, date,
+  pgSchema, pgTable, uuid, text, smallint, integer, boolean, timestamp, date, check,
   numeric, jsonb, unique, primaryKey, foreignKey, index,
 } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
 
 const neonAuthSchema = pgSchema('neon_auth')
 
@@ -119,6 +120,9 @@ export const lessonProgress = pgTable('lesson_progress', {
 export const questions = pgTable('questions', {
   id: uuid('id').primaryKey().defaultRandom(),
   chapterId: uuid('chapter_id').notNull().references(() => chapters.id),
+  academicClass: text('class').notNull().default('hsc'),
+  subjectName: text('subject').notNull(),
+  topicName: text('topic_name').notNull(),
   createdBy: uuid('created_by').notNull().references(() => authUsers.id),
   questionText: text('question_text').notNull(),
   questionType: text('question_type').notNull(),
@@ -131,7 +135,11 @@ export const questions = pgTable('questions', {
   status: text('status').notNull().default('draft'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-}, (t) => [index().on(t.chapterId)])
+}, (t) => [
+  index().on(t.chapterId),
+  index().on(t.academicClass, t.subjectName, t.topicName),
+  check('questions_class_check', sql`${t.academicClass} in ('ssc', 'hsc', 'admission')`),
+])
 
 export const questionOptions = pgTable('question_options', {
   id: uuid('id').primaryKey().defaultRandom(),

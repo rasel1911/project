@@ -10,6 +10,7 @@ import { getYouTubeVideoId } from '@/lib/youtube'
 
 export type ActionState = { message?: string; error?: string }
 const groups = ['science', 'business', 'humanities'] as const
+const questionClasses = ['ssc', 'hsc', 'admission'] as const
 
 export async function createCourseAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireAdmin()
@@ -101,6 +102,7 @@ export async function deleteLessonAction(_state: ActionState, formData: FormData
 export async function createQuestionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireAdmin()
   const chapterId = String(formData.get('chapterId') ?? '')
+  const academicClass = String(formData.get('class') ?? '')
   const questionText = String(formData.get('questionText') ?? '').trim()
   const answerNote = String(formData.get('answerNote') ?? '').trim()
   const questionType = String(formData.get('questionType') ?? '')
@@ -110,6 +112,7 @@ export async function createQuestionAction(_state: ActionState, formData: FormDa
   const options = [1, 2, 3, 4].map((index) => String(formData.get(`option${index}`) ?? '').trim()).filter(Boolean)
   const correctIndexes = [1, 2, 3, 4].filter((index) => formData.get(`correct${index}`) === 'on')
   if (!/^[0-9a-f-]{36}$/i.test(chapterId) || questionText.length < 5 || questionText.length > 2_000) return { error: 'Enter a valid question.' }
+  if (!questionClasses.includes(academicClass as (typeof questionClasses)[number])) return { error: 'Choose a class for this question.' }
   if (!['single_choice', 'multiple_choice', 'cq'].includes(questionType) || !['easy', 'medium', 'hard'].includes(difficulty)) return { error: 'Choose a question type and difficulty.' }
   if (answerNote.length > 2_000) return { error: 'Keep the answer note under 2,000 characters.' }
   if (questionType === 'cq' && answerNote) return { error: 'Answer notes are only available for multiple-choice questions.' }
@@ -117,10 +120,31 @@ export async function createQuestionAction(_state: ActionState, formData: FormDa
   if (questionType !== 'cq' && options.length < 2 || options.length > 4 || correctIndexes.length < 1 || (questionType === 'single_choice' && correctIndexes.length !== 1)) return { error: 'Add two to four options and mark the correct answer.' }
   if (questionType !== 'cq' && correctIndexes.some((index) => !options[index - 1])) return { error: 'The correct answer must have an option.' }
   if (!Number.isFinite(marks) || marks <= 0 || marks > 100 || !Number.isFinite(negativeMarks) || negativeMarks < 0 || negativeMarks > marks) return { error: 'Check the marks and negative marks.' }
+  const [chapter] = await db.select({
+    id: chapters.id,
+    topicName: chapters.name,
+    subjectName: subjects.name,
+  }).from(chapters)
+    .innerJoin(subjects, eq(chapters.subjectId, subjects.id))
+    .where(eq(chapters.id, chapterId))
+    .limit(1)
+  if (!chapter) return { error: 'Choose a valid topic.' }
 
   try {
     await db.transaction(async (tx) => {
-      const [question] = await tx.insert(questions).values({ chapterId, createdBy: user.id, questionText, questionType, difficulty, marks, negativeMarks, status: 'published' }).returning({ id: questions.id })
+      const [question] = await tx.insert(questions).values({
+        chapterId,
+        academicClass,
+        subjectName: chapter.subjectName,
+        topicName: chapter.topicName,
+        createdBy: user.id,
+        questionText,
+        questionType,
+        difficulty,
+        marks,
+        negativeMarks,
+        status: 'published',
+      }).returning({ id: questions.id })
       if (!question) throw new Error('Could not create the question.')
       const inserted = await tx.insert(questionOptions).values(options.map((optionText, index) => ({ questionId: question.id, optionText, optionOrder: index + 1 }))).returning({ id: questionOptions.id })
       const correctIds = correctIndexes.map((optionIndex) => inserted[optionIndex - 1]?.id).filter((id): id is string => Boolean(id))
@@ -130,14 +154,17 @@ export async function createQuestionAction(_state: ActionState, formData: FormDa
     return { error: 'The question could not be saved. Please review the form and try again.' }
   }
   revalidatePath('/manage')
+  revalidatePath('/mcq')
   return { message: 'Question added to the bank.' }
 }
 
 export async function importQuestionsJsonAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireAdmin()
   const chapterId = String(formData.get('chapterId') ?? '')
+  const academicClass = String(formData.get('class') ?? '')
   const file = formData.get('file')
   if (!/^[0-9a-f-]{36}$/i.test(chapterId)) return { error: 'Choose a chapter for these questions.' }
+  if (!questionClasses.includes(academicClass as (typeof questionClasses)[number])) return { error: 'Choose a class for these questions.' }
   if (!(file instanceof File) || !file.size) return { error: 'Choose a JSON file to upload.' }
   if (file.size > 1_000_000) return { error: 'Keep the JSON file under 1 MB.' }
 
@@ -185,7 +212,14 @@ export async function importQuestionsJsonAction(_state: ActionState, formData: F
     })
   }
 
-  const [chapter] = await db.select({ id: chapters.id }).from(chapters).where(eq(chapters.id, chapterId)).limit(1)
+  const [chapter] = await db.select({
+    id: chapters.id,
+    topicName: chapters.name,
+    subjectName: subjects.name,
+  }).from(chapters)
+    .innerJoin(subjects, eq(chapters.subjectId, subjects.id))
+    .where(eq(chapters.id, chapterId))
+    .limit(1)
   if (!chapter) return { error: 'That chapter could not be found.' }
 
   try {
@@ -193,6 +227,9 @@ export async function importQuestionsJsonAction(_state: ActionState, formData: F
       await tx.insert(questions).values(importedQuestions.map((item) => ({
         id: item.id,
         chapterId,
+        academicClass,
+        subjectName: chapter.subjectName,
+        topicName: chapter.topicName,
         createdBy: user.id,
         questionText: item.questionText,
         questionType: 'single_choice',
@@ -220,6 +257,7 @@ export async function importQuestionsJsonAction(_state: ActionState, formData: F
     return { error: 'The questions could not be imported. Please try again.' }
   }
   revalidatePath('/manage')
+  revalidatePath('/mcq')
   return { message: `${importedQuestions.length} question${importedQuestions.length === 1 ? '' : 's'} imported successfully.` }
 }
 
@@ -227,11 +265,12 @@ export async function updateQuestionAction(_state: ActionState, formData: FormDa
   await requireAdmin()
   const id = String(formData.get('questionId') ?? '')
   const questionText = String(formData.get('questionText') ?? '').trim()
+  const academicClass = String(formData.get('class') ?? '')
   const difficulty = String(formData.get('difficulty') ?? '')
   const status = String(formData.get('status') ?? '')
-  if (!/^[0-9a-f-]{36}$/i.test(id) || questionText.length < 5 || !['easy', 'medium', 'hard'].includes(difficulty) || !['draft', 'published', 'archived'].includes(status)) return { error: 'Check the question details.' }
-  await db.update(questions).set({ questionText, difficulty, status, updatedAt: new Date() }).where(eq(questions.id, id))
-  revalidatePath('/manage'); revalidatePath('/exams'); return { message: 'Question updated.' }
+  if (!/^[0-9a-f-]{36}$/i.test(id) || questionText.length < 5 || !questionClasses.includes(academicClass as (typeof questionClasses)[number]) || !['easy', 'medium', 'hard'].includes(difficulty) || !['draft', 'published', 'archived'].includes(status)) return { error: 'Check the question details.' }
+  await db.update(questions).set({ questionText, academicClass, difficulty, status, updatedAt: new Date() }).where(eq(questions.id, id))
+  revalidatePath('/manage'); revalidatePath('/exams'); revalidatePath('/mcq'); return { message: 'Question updated.' }
 }
 
 export async function deleteQuestionAction(formData: FormData) {
@@ -239,7 +278,7 @@ export async function deleteQuestionAction(formData: FormData) {
   const id = String(formData.get('questionId') ?? '')
   if (!/^[0-9a-f-]{36}$/i.test(id)) return
   await db.update(questions).set({ status: 'archived', updatedAt: new Date() }).where(eq(questions.id, id))
-  revalidatePath('/manage')
+  revalidatePath('/manage'); revalidatePath('/mcq')
 }
 
 export async function createExamAction(_state: ActionState, formData: FormData): Promise<ActionState> {

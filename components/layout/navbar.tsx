@@ -2,12 +2,13 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookOpen, CalendarDays, ClipboardCheck, GraduationCap, LayoutDashboard, Megaphone, UserRound } from 'lucide-react'
+import { BookMarked, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, LayoutDashboard, Megaphone, UserRound } from 'lucide-react'
 import { SignOutButton } from '@/components/dashboard/sign-out-button'
 
 const links = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
   { href: '/courses', label: 'My courses', icon: BookOpen },
+  { href: '/mcq', label: 'MCQ question bank', icon: BookMarked },
   { href: '/exams', label: 'Exams', icon: ClipboardCheck },
   { href: '/attendance', label: 'Attendance', icon: CalendarDays },
   { href: '/announcements', label: 'Announcements', icon: Megaphone },
