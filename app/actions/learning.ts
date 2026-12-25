@@ -49,42 +49,58 @@ export async function createPracticeExam(formData: FormData) {
   if (!profile) redirect('/onboarding')
 
   const subjectId = String(formData.get('subjectId') ?? '')
+  const academicClass = String(formData.get('academicClass') ?? '')
+  const topicName = String(formData.get('topicName') ?? '')
   const questionCount = Number(formData.get('questionCount'))
   const durationMinutes = Number(formData.get('durationMinutes'))
-  if (!/^[0-9a-f-]{36}$/i.test(subjectId)
+  const validClass = academicClass === 'all' || ['ssc', 'hsc', 'admission'].includes(academicClass)
+  if (!(subjectId === 'all' || /^[0-9a-f-]{36}$/i.test(subjectId))
+    || !validClass
+    || (topicName !== 'all' && topicName.length < 1)
     || !Number.isInteger(questionCount) || questionCount < 1 || questionCount > 100
     || !Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 240) {
     redirect('/exams/practice?error=invalid')
   }
 
-  const [subject] = await db.select({ id: subjects.id, name: subjects.name }).from(subjects)
-    .where(and(
-      eq(subjects.id, subjectId),
-      inArray(subjects.academicGroup, [profile.academicGroup, 'all']),
-    ))
-    .limit(1)
-  if (!subject) redirect('/exams/practice?error=invalid')
+  let subjectName: string | null = null
+  if (subjectId !== 'all') {
+    const [subject] = await db.select({ name: subjects.name }).from(subjects)
+      .where(and(
+        eq(subjects.id, subjectId),
+        inArray(subjects.academicGroup, [profile.academicGroup, 'all']),
+      ))
+      .limit(1)
+    if (!subject) redirect('/exams/practice?error=invalid')
+    subjectName = subject.name
+  }
 
   const examId = await db.transaction(async (tx) => {
+    const filters = [
+      eq(questions.status, 'published'),
+      inArray(questions.questionType, ['single_choice', 'multiple_choice']),
+    ]
+    if (academicClass !== 'all') filters.push(eq(questions.academicClass, academicClass))
+    if (subjectId !== 'all') filters.push(eq(chapters.subjectId, subjectId))
+    if (topicName !== 'all') filters.push(eq(questions.topicName, topicName))
+
     const selectedQuestions = await tx.select({ id: questions.id, marks: questions.marks })
       .from(questions)
       .innerJoin(chapters, eq(questions.chapterId, chapters.id))
       .innerJoin(questionOptions, eq(questionOptions.questionId, questions.id))
       .innerJoin(questionAnswers, eq(questionAnswers.questionId, questions.id))
-      .where(and(
-        eq(chapters.subjectId, subject.id),
-        eq(questions.status, 'published'),
-        inArray(questions.questionType, ['single_choice', 'multiple_choice']),
-      ))
+      .where(and(...filters))
       .groupBy(questions.id, questions.marks)
       .having(sql`count(distinct ${questionOptions.id}) >= 2 AND count(distinct ${questionAnswers.optionId}) > 0`)
       .orderBy(sql`random()`)
       .limit(questionCount)
     if (selectedQuestions.length !== questionCount) return null
 
+    const classLabel = academicClass === 'all' ? 'All classes' : academicClass.toUpperCase()
+    const subjectLabel = subjectName ?? 'All subjects'
+    const topicLabel = topicName === 'all' ? 'all topics' : topicName
     const [exam] = await tx.insert(exams).values({
-      title: `${subject.name} · ${questionCount}-question practice`,
-      description: 'A randomly selected practice set from your subject question bank.',
+      title: `${classLabel} · ${subjectLabel} · ${questionCount}-question practice`,
+      description: `A randomly selected practice set covering ${topicLabel}.`,
       examType: 'practice',
       createdBy: user.id,
       durationMinutes,

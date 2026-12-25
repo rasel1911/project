@@ -122,6 +122,40 @@ export async function getPracticeSubjectsForStudent(academicGroup: string) {
     .filter((subject) => subject.questionCount > 0)
 }
 
+export async function getPracticeCatalogForStudent(academicGroup: string) {
+  const eligibleQuestions = await db.select({
+    subjectId: chapters.subjectId,
+    subjectName: subjects.name,
+    academicClass: questions.academicClass,
+    topicName: questions.topicName,
+  })
+    .from(questions)
+    .innerJoin(chapters, eq(questions.chapterId, chapters.id))
+    .innerJoin(subjects, eq(chapters.subjectId, subjects.id))
+    .innerJoin(questionOptions, eq(questionOptions.questionId, questions.id))
+    .innerJoin(questionAnswers, eq(questionAnswers.questionId, questions.id))
+    .where(and(
+      or(eq(subjects.academicGroup, academicGroup), eq(subjects.academicGroup, 'all')),
+      eq(questions.status, 'published'),
+      inArray(questions.questionType, ['single_choice', 'multiple_choice']),
+    ))
+    .groupBy(chapters.subjectId, subjects.name, questions.id, questions.academicClass, questions.topicName)
+    .having(sql`count(distinct ${questionOptions.id}) >= 2 AND count(distinct ${questionAnswers.optionId}) > 0`)
+
+  const keys = new Set<string>()
+  return eligibleQuestions.filter((item) => {
+    const key = `${item.subjectId}:${item.academicClass}:${item.topicName}`
+    if (keys.has(key)) return false
+    keys.add(key)
+    return true
+  }).map((item) => ({
+    subjectId: item.subjectId,
+    subjectName: item.subjectName,
+    academicClass: item.academicClass,
+    topicName: item.topicName,
+  }))
+}
+
 export async function getPracticeHistoryForStudent(userId: string) {
   return db.select({
     attemptId: examAttempts.id,
