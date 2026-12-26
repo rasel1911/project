@@ -1,7 +1,7 @@
 'use client'
 
-import { Check, CircleHelp, X } from 'lucide-react'
-import { useState } from 'react'
+import { Check, CircleCheck, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 type McqOption = {
   id: string
@@ -20,13 +20,48 @@ type McqQuestion = {
 
 export default function McqQuestionList({ questions }: { questions: McqQuestion[] }) {
   const [selectedOptionIds, setSelectedOptionIds] = useState<Record<string, string>>({})
+  const [progressLoaded, setProgressLoaded] = useState(false)
+  const progressKey = `eduhsc:mcq-progress:${questions.map((question) => question.id).join(':')}`
+  const finishedCount = questions.filter((question) => Boolean(selectedOptionIds[question.id])).length
+
+  useEffect(() => {
+    try {
+      const savedProgress = window.localStorage.getItem(progressKey)
+      if (savedProgress) setSelectedOptionIds(JSON.parse(savedProgress) as Record<string, string>)
+    } catch {
+      // Keep the current session usable if browser storage is unavailable.
+    } finally {
+      setProgressLoaded(true)
+    }
+  }, [progressKey])
+
+  useEffect(() => {
+    if (!progressLoaded) return
+    try {
+      window.localStorage.setItem(progressKey, JSON.stringify(selectedOptionIds))
+    } catch {
+      // Progress remains visible for the current session if browser storage is unavailable.
+    }
+  }, [progressKey, progressLoaded, selectedOptionIds])
 
   return (
     <div className="mcq-question-list">
-      {questions.map((question, index) => (
-        <article className="mcq-question-card" key={question.id}>
+      <div className="mcq-progress" aria-label={`${finishedCount} of ${questions.length} questions finished`}>
+        <span><CircleCheck aria-hidden="true" size={15} /> Finished</span>
+        <strong>{finishedCount}/{questions.length}</strong>
+        <span className="mcq-progress-track" aria-hidden="true">
+          <span style={{ width: `${questions.length ? (finishedCount / questions.length) * 100 : 0}%` }} />
+        </span>
+      </div>
+      {questions.map((question, index) => {
+        const isFinished = Boolean(selectedOptionIds[question.id])
+        return (
+        <article className={`mcq-question-card ${isFinished ? 'mcq-question-finished' : ''}`} key={question.id}>
           <div className="mcq-question-topline">
-            <span className="mcq-question-number">QUESTION {String(index + 1).padStart(2, '0')}</span>
+            <div className="mcq-question-identity">
+              <span className="mcq-question-number">QUESTION {String(index + 1).padStart(2, '0')}</span>
+              {isFinished ? <span className="mcq-finished-badge"><CircleCheck aria-hidden="true" size={12} /> Finished</span> : null}
+            </div>
             <span className="mcq-question-tags">
               <span>{question.difficulty}</span>
               <span>{question.marks} mark{question.marks === 1 ? '' : 's'}</span>
@@ -83,7 +118,8 @@ export default function McqQuestionList({ questions }: { questions: McqQuestion[
             <p className="mcq-no-answer">Answer key not available yet.</p>
           ) : null}
         </article>
-      ))}
+        )
+      })}
     </div>
   )
 }

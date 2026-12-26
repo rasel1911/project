@@ -531,7 +531,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .mcq-breadcrumb span { color: var(--foreground); font-weight: 600; }
 .mcq-question-list { display: flex; flex-direction: column; gap: 13px; }
 .mcq-question-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: clamp(17px, 3vw, 23px); }
+.mcq-question-finished { border-left: 3px solid #16a34a; }
+.mcq-progress { align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 10px; display: grid; gap: 8px 12px; grid-template-columns: 1fr auto; padding: 10px 12px; }
+.mcq-progress > span:first-child { align-items: center; color: var(--foreground); display: flex; font-size: 11px; font-weight: 650; gap: 6px; }
+.mcq-progress strong { color: var(--primary); font-size: 11px; }
+.mcq-progress-track { background: var(--secondary); border-radius: 20px; grid-column: 1 / -1; height: 5px; overflow: hidden; }
+.mcq-progress-track > span { background: #16a34a; border-radius: inherit; display: block; height: 100%; transition: width .25s ease; }
 .mcq-question-topline { align-items: center; display: flex; justify-content: space-between; gap: 12px; }
+.mcq-question-identity { align-items: center; display: flex; flex-wrap: wrap; gap: 7px; }
+.mcq-finished-badge { align-items: center; background: color-mix(in srgb, #16a34a 11%, var(--card)); border: 1px solid color-mix(in srgb, #16a34a 35%, var(--border)); border-radius: 20px; color: #15803d; display: inline-flex; font-size: 9px; font-weight: 700; gap: 4px; padding: 3px 7px; }
 .mcq-question-number { color: var(--primary); font-family: var(--font-geist-mono), monospace; font-size: 10px; font-weight: 700; letter-spacing: .07em; }
 .mcq-question-tags { display: flex; gap: 6px; }
 .mcq-question-tags span { background: var(--secondary); border-radius: 20px; color: var(--muted-foreground); font-size: 9px; padding: 4px 8px; text-transform: capitalize; }
