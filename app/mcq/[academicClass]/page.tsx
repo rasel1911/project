@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, CircleHelp } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, CircleHelp } from 'lucide-react'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getMcqQuestionsForTopic, getMcqTopicCatalog, questionBankClasses } from '@/lib/mcq-queries'
+import McqQuestionList from '@/components/mcq/mcq-question-list'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,38 +59,7 @@ export default async function McqClassPage({
             <span>{selectedTopic.topic}</span>
           </nav>
           {questions.length ? (
-            <div className="mcq-question-list">
-              {questions.map((question, index) => (
-                <article className="mcq-question-card" key={question.id}>
-                  <div className="mcq-question-topline">
-                    <span className="mcq-question-number">QUESTION {String(index + 1).padStart(2, '0')}</span>
-                    <span className="mcq-question-tags"><span>{question.difficulty}</span><span>{question.marks} mark{question.marks === 1 ? '' : 's'}</span></span>
-                  </div>
-                  <h2>{question.questionText}</h2>
-                  {question.options.length ? (
-                    <ol className="mcq-options">
-                      {question.options.map((option, optionIndex) => (
-                        <li key={option.id}><span className="mcq-option-letter">{String.fromCharCode(65 + optionIndex)}</span><span>{option.optionText}</span></li>
-                      ))}
-                    </ol>
-                  ) : <p className="mcq-no-options">Answer options are not available for this question.</p>}
-                  {question.correctOptionIds.length ? (
-                    <details className="mcq-answer">
-                      <summary><CircleHelp aria-hidden="true" size={16} /> Show answer</summary>
-                      <div className="mcq-answer-content">
-                        <p><Check aria-hidden="true" size={16} /> Correct answer{question.correctOptionIds.length === 1 ? '' : 's'}</p>
-                        <ul>
-                          {question.options.filter((option) => question.correctOptionIds.includes(option.id)).map((option) => (
-                            <li key={option.id}>{option.optionText}</li>
-                          ))}
-                        </ul>
-                        {question.answerNotes.map((note, noteIndex) => <p className="mcq-answer-note" key={noteIndex}>{note}</p>)}
-                      </div>
-                    </details>
-                  ) : <p className="mcq-no-answer">Answer key not available yet.</p>}
-                </article>
-              ))}
-            </div>
+            <McqQuestionList questions={questions} />
           ) : (
             <div className="empty-state catalog-empty"><CircleHelp aria-hidden="true" size={24} /><strong>No questions in this topic</strong><span>Published questions will appear here when they are added to the bank.</span></div>
           )}
