@@ -44,6 +44,8 @@ export async function getCourseDetailsForStudent(userId: string, courseId: strin
     title: courses.title,
     description: courses.description,
     subjectName: subjects.name,
+    academicClass: courses.academicClass,
+    topicName: courses.topicName,
   }).from(enrollments)
     .innerJoin(batches, eq(enrollments.batchId, batches.id))
     .innerJoin(courses, eq(batches.courseId, courses.id))

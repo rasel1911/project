@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, BookOpen, CheckCircle2, Circle, GraduationCap } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Circle, CircleHelp, GraduationCap } from 'lucide-react'
 import { markLessonComplete } from '@/app/actions/learning'
 import { requireSignedInUser } from '@/lib/auth/session'
 import { getStudentProfile } from '@/lib/data'
@@ -23,7 +23,19 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ c
       <Link className="back-link" href="/courses"><ArrowLeft aria-hidden="true" size={15} /> All courses</Link>
       <div className="page-heading course-detail-heading"><div><div className="eyebrow">{course.subjectName}</div><h1 className="page-title">{course.title}</h1><p className="page-subtitle">{course.description || 'Work through each lesson at your own pace.'}</p></div><span className="progress-chip">{completeCount}/{course.lessons.length} lessons</span></div>
       <section className="panel">
-        <div className="panel-heading"><div><h2 className="panel-title">Course lessons</h2><p className="panel-caption">Mark each lesson complete as you finish it.</p></div><BookOpen aria-hidden="true" color="var(--primary)" size={19} /></div>
+        <div className="panel-heading">
+          <div><h2 className="panel-title">Course lessons</h2><p className="panel-caption">Mark each lesson complete as you finish it.</p></div>
+          {course.academicClass && course.topicName ? (
+            <Link
+              className="lesson-mcq-link"
+              href={`/mcq/${encodeURIComponent(course.academicClass)}?subject=${encodeURIComponent(course.subjectName)}&topic=${encodeURIComponent(course.topicName)}`}
+            >
+              <CircleHelp aria-hidden="true" size={15} />
+              MCQ practice
+              <ArrowRight aria-hidden="true" size={14} />
+            </Link>
+          ) : null}
+        </div>
         {course.lessons.length ? <div className="lessons-list">{course.lessons.map((lesson, index) => {
           const videoId = getYouTubeVideoId(lesson.videoUrl ?? '')
           return <article className="lesson-card" key={lesson.id}>

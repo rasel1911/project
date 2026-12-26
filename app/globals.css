@@ -302,6 +302,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .lesson-course-description { border-bottom: 1px solid var(--border); margin-top: 18px; padding-bottom: 16px; }
 .lesson-dialog .lesson-video { margin-top: 20px; max-width: none; }
 .lesson-dialog .lesson-notes { margin-top: 20px; }
+.lesson-mcq-link { align-items: center; background: color-mix(in srgb, var(--primary) 8%, var(--card)); border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border)); border-radius: 9px; color: var(--primary); display: inline-flex; flex: 0 0 auto; font-size: 11px; font-weight: 650; gap: 6px; padding: 8px 10px; transition: background .18s ease, border-color .18s ease; }
+.lesson-mcq-link:hover { background: color-mix(in srgb, var(--primary) 13%, var(--card)); border-color: var(--primary); }
 .completed-label { align-items: center; color: var(--primary); display: inline-flex; font-size: 11px; gap: 6px; padding-top: 5px; }
 .lesson-complete:hover { background: var(--secondary); color: var(--primary); }
 .exam-card-top { align-items: center; display: flex; justify-content: space-between; }
@@ -603,6 +605,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (max-width: 700px) {
   .course-banner { grid-template-columns: 1fr; gap: 15px; padding: 12px; }
   .course-banner img { height: 140px; }
+  .panel-heading:has(.lesson-mcq-link) { align-items: flex-start; }
   .catalog-grid, .exam-list-grid { grid-template-columns: 1fr; }
   .exam-detail-grid { grid-template-columns: 1fr; }
   .exam-note { order: -1; }
